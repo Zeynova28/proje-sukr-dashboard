@@ -1,13 +1,16 @@
 import * as XLSX from 'xlsx';
 
+export interface ParsedItem {
+  name: string;
+  category: string | null;
+  weight: number;
+  floorRates: Record<string, number>;
+}
+
 export interface ParsedBlock {
   name: string;
   floors: string[];
-  items: {
-    name: string;
-    weight: number;
-    floorRates: Record<string, number>;
-  }[];
+  items: ParsedItem[];
 }
 
 export interface ParsedContract {
@@ -16,151 +19,240 @@ export interface ParsedContract {
   status: 'completed' | 'remaining';
 }
 
+export interface ParsedNote {
+  blockName: string;
+  note_type: 'ongoing' | 'planned';
+  content: string;
+}
+
+export interface ParsedSnapshot {
+  snapshot_date: string; // YYYY-MM-DD
+  overall_progress: number;
+  block_breakdown: Record<string, number>;
+}
+
 export interface ParsedProjectData {
   projectName: string;
   blocks: ParsedBlock[];
   contracts: ParsedContract[];
+  notes: ParsedNote[];
+  snapshots: ParsedSnapshot[];
   workItemNames: string[];
 }
 
-export function parseConstructionExcel(buffer: ArrayBuffer, fileName: string): ParsedProjectData {
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  const blocks: ParsedBlock[] = [];
-  const contracts: ParsedContract[] = [];
-  const workItemSet = new Set<string>();
+type Cell = string | number | boolean | Date | null;
+type Row = Cell[];
 
-  let projectName = fileName.replace(/\.(xlsm|xlsx|xls)$/i, '');
+const SUMMARY_KEYWORDS = ['TOPLAM', 'TOTAL', 'İLERLEME', 'OLMASI', 'GENEL'];
 
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, {
-      header: 1,
-      defval: null,
-    });
+/** Sayfayı A1'den başlayan mutlak koordinatlarla okur (ref B2'den başlasa bile). */
+function readSheet(ws: XLSX.WorkSheet): Row[] {
+  if (!ws['!ref']) return [];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  range.s.r = 0;
+  range.s.c = 0;
+  return XLSX.utils.sheet_to_json<Row>(ws, { header: 1, defval: null, range, raw: true });
+}
 
-    // Sözleşmeler sayfası kontrolü
-    if (sheetName.toUpperCase().includes('SÖZLEŞME')) {
-      const status: 'completed' | 'remaining' = sheetName.toUpperCase().includes('KALAN')
-        ? 'remaining'
-        : 'completed';
+const str = (v: Cell) => (v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim());
+const isBool = (v: Cell) => typeof v === 'boolean';
 
-      for (let r = 0; r < rows.length; r++) {
-        const row = rows[r];
-        if (!row) continue;
-        // Proje adını B2'den yakalamaya çalış
-        if (r === 1 && row[1] && typeof row[1] === 'string' && row[1].includes('PROJESİ')) {
-          projectName = row[1].replace(/SÖZLEŞME.*/i, '').trim();
-        }
-        // Başlık satırını atla, firma ismi olan satırları al
-        const noVal = row[1];
-        const firmVal = row[2];
-        const scopeVal = row[3];
-        if (
-          typeof noVal === 'number' &&
-          firmVal &&
-          typeof firmVal === 'string' &&
-          firmVal.trim().length > 1
-        ) {
-          contracts.push({
-            contractor_name: firmVal.trim(),
-            scope: scopeVal ? String(scopeVal).trim() : 'Belirtilmemiş',
-            status,
-          });
-        }
-      }
-      continue;
-    }
+function toRate(v: Cell): number | null {
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number') return v > 1 ? Math.min(1, v / 100) : Math.max(0, v);
+  return null;
+}
 
-    // Blok / Alan sayfası kontrolü (İMALAT AÇIKLAMASI başlığını ara)
-    let headerRowIdx = -1;
-    let descColIdx = -1;
-    for (let r = 0; r < Math.min(10, rows.length); r++) {
-      const row = rows[r];
-      if (!row) continue;
-      for (let c = 0; c < row.length; c++) {
-        const cell = row[c];
-        if (typeof cell === 'string' && cell.toUpperCase().includes('İMALAT AÇIKLAMASI')) {
-          headerRowIdx = r;
-          descColIdx = c;
-          break;
-        }
-      }
-      if (headerRowIdx !== -1) break;
-    }
+function toIsoDate(v: Cell): string | null {
+  if (typeof v === 'number' && v > 30000 && v < 80000) {
+    // Excel seri tarihi -> ISO (1899-12-30 tabanlı)
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000).toISOString().slice(0, 10);
+  }
+  const m = str(v).match(/(\d{1,2})[./](\d{1,2})[./](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return null;
+}
 
-    if (headerRowIdx !== -1 && descColIdx !== -1) {
-      const headerRow = rows[headerRowIdx];
-      const floors: { index: number; name: string }[] = [];
-
-      // Açıklama sütunundan sonraki boş olmayan sütunları kat olarak al (TOPLAM/1/0 gibi özet sütunlarına kadar)
-      for (let c = descColIdx + 1; c < headerRow.length; c++) {
-        const val = headerRow[c];
-        if (val === null || val === undefined || val === '') continue;
-        const strVal = String(val).trim();
-        if (
-          strVal === '1' ||
-          strVal === '0' ||
-          strVal.toUpperCase().includes('TOPLAM') ||
-          strVal.toUpperCase().includes('TOTAL') ||
-          strVal.toUpperCase().includes('İLERLEME')
-        ) {
-          break;
-        }
-        floors.push({ index: c, name: strVal });
-      }
-
-      if (floors.length === 0) continue;
-
-      const items: ParsedBlock['items'] = [];
-      for (let r = headerRowIdx + 1; r < rows.length; r++) {
-        const row = rows[r];
-        if (!row) continue;
-        const itemName = row[descColIdx];
-        if (!itemName || typeof itemName !== 'string' || itemName.trim().length < 2) continue;
-
-        const cleanName = itemName.trim();
-        if (cleanName.toUpperCase().includes('TOPLAM')) continue;
-
-        const weightRaw = row[0];
-        const weight = typeof weightRaw === 'number' && weightRaw > 0 ? weightRaw : 1;
-
-        const floorRates: Record<string, number> = {};
-        let hasAnyRate = false;
-        for (const fl of floors) {
-          // Bazı blok sayfalarında kat değerleri sağdaki 0/1 matrisinde veya doğrudan kat sütununda olabilir
-          const rawVal = row[fl.index];
-          let rate = 0;
-          if (typeof rawVal === 'number') {
-            rate = rawVal > 1 ? Math.min(1, rawVal / 100) : Math.max(0, rawVal);
-            hasAnyRate = true;
-          }
-          floorRates[fl.name] = rate;
-        }
-
-        if (hasAnyRate || items.length < 60) {
-          workItemSet.add(cleanName);
-          items.push({
-            name: cleanName,
-            weight,
-            floorRates,
-          });
-        }
-      }
-
-      if (items.length > 0) {
-        blocks.push({
-          name: sheetName,
-          floors: floors.map((f) => f.name),
-          items,
-        });
+function parseBlockSheet(sheetName: string, rows: Row[]): ParsedBlock | null {
+  // 1) "İMALAT AÇIKLAMASI" başlık hücresini bul
+  let headerRow = -1;
+  let descCol = -1;
+  for (let r = 0; r < Math.min(12, rows.length) && headerRow < 0; r++) {
+    const row = rows[r] || [];
+    for (let c = 0; c < row.length; c++) {
+      if (str(row[c]).toLocaleUpperCase('tr-TR').includes('İMALAT AÇIKLAMASI')) {
+        headerRow = r;
+        descCol = c;
+        break;
       }
     }
   }
+  if (headerRow < 0) return null;
 
-  return {
-    projectName,
-    blocks,
-    contracts,
-    workItemNames: Array.from(workItemSet),
-  };
+  // 2) Kat / bölüm başlıkları: açıklama sütunundan hemen sonraki ardışık metin hücreleri
+  const header = rows[headerRow] || [];
+  const floors: string[] = [];
+  for (let c = descCol + 1; c < header.length; c++) {
+    const v = header[c];
+    if (typeof v !== 'string' || !v.trim()) break;
+    const up = v.toLocaleUpperCase('tr-TR');
+    if (SUMMARY_KEYWORDS.some((k) => up.includes(k))) break;
+    floors.push(str(v) === 'DURUMU' ? 'GENEL' : str(v));
+  }
+  if (floors.length === 0) return null;
+
+  const dataRows = rows.slice(headerRow + 1).filter((r) => r && str(r[descCol]).length > 1);
+
+  // 3) Onay kutusu (TRUE/FALSE) değerlerinin başladığı sütunu bul (A-H BLOK'ta başlıklardan 5 sütun sağda)
+  let valueStart = -1;
+  for (let s = descCol + 1; s <= descCol + 20; s++) {
+    const boolCount = dataRows.filter((r) => isBool(r[s])).length;
+    if (boolCount >= Math.max(1, dataRows.length * 0.3)) {
+      valueStart = s;
+      break;
+    }
+  }
+  if (valueStart < 0) return null;
+
+  // 4) İmalat satırlarını oku
+  const items: ParsedItem[] = [];
+  let category: string | null = null;
+  for (const row of dataRows) {
+    const name = str(row[descCol]);
+    const up = name.toLocaleUpperCase('tr-TR');
+    if (up.includes('TOPLAM')) continue;
+
+    const vals = floors.map((_, i) => row[valueStart + i]);
+    const hasValue = vals.some((v) => isBool(v));
+    if (!hasValue) {
+      category = name; // Ör: "MEKANİK TESİSAT İŞLERİ" gibi grup başlığı
+      continue;
+    }
+
+    let weight = 1;
+    if (typeof row[0] === 'number' && row[0] > 0) weight = row[0];
+    else if (typeof row[valueStart - 1] === 'number' && (row[valueStart - 1] as number) > 0)
+      weight = row[valueStart - 1] as number;
+
+    const floorRates: Record<string, number> = {};
+    floors.forEach((fl, i) => {
+      floorRates[fl] = toRate(vals[i]) ?? 0;
+    });
+    items.push({ name, category, weight, floorRates });
+  }
+
+  return items.length ? { name: sheetName.trim(), floors, items } : null;
+}
+
+function parseContracts(rows: Row[], status: 'completed' | 'remaining'): { list: ParsedContract[]; title: string | null } {
+  const list: ParsedContract[] = [];
+  let title: string | null = null;
+  for (const row of rows) {
+    if (!row) continue;
+    for (let c = 0; c < row.length; c++) {
+      const v = row[c];
+      if (!title && typeof v === 'string' && v.toLocaleUpperCase('tr-TR').includes('PROJESİ')) title = str(v);
+      if (typeof v === 'number' && Number.isInteger(v) && typeof row[c + 1] === 'string') {
+        const a = str(row[c + 1]);
+        const b = typeof row[c + 2] === 'string' ? str(row[c + 2]) : '';
+        if (a.length < 2) continue;
+        list.push(
+          b
+            ? { contractor_name: a, scope: b, status }
+            : { contractor_name: 'Belirlenmedi', scope: a, status }
+        );
+        break;
+      }
+    }
+  }
+  return { list, title };
+}
+
+function parseNotes(blockName: string, rows: Row[]): ParsedNote[] {
+  const notes: ParsedNote[] = [];
+  let hdr = -1;
+  let ongoingCol = -1;
+  let plannedCol = -1;
+  rows.forEach((row, r) => {
+    (row || []).forEach((v, c) => {
+      const up = str(v).toLocaleUpperCase('tr-TR');
+      if (up.includes('DEVAM EDEN')) { hdr = r; ongoingCol = c; }
+      if (up.includes('PLANLANAN')) { hdr = r; plannedCol = c; }
+    });
+  });
+  if (hdr < 0) return notes;
+  for (let r = hdr + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    if (ongoingCol >= 0 && str(row[ongoingCol]).length > 1)
+      notes.push({ blockName, note_type: 'ongoing', content: str(row[ongoingCol]) });
+    if (plannedCol >= 0 && str(row[plannedCol]).length > 1)
+      notes.push({ blockName, note_type: 'planned', content: str(row[plannedCol]) });
+  }
+  return notes;
+}
+
+function parseWeekly(rows: Row[]): ParsedSnapshot[] {
+  // Tarih başlık satırını bul (en az bir tarih içeren ilk satır), altındaki satırlar: [ad, değer, değer...]
+  for (let r = 0; r < Math.min(10, rows.length); r++) {
+    const row = rows[r] || [];
+    const dateCols: { c: number; date: string }[] = [];
+    row.forEach((v, c) => {
+      const d = toIsoDate(v);
+      if (d) dateCols.push({ c, date: d });
+    });
+    if (dateCols.length === 0) continue;
+    // Sadece ilk tablo (birbirine bitişik tarih sütunları)
+    const first = dateCols[0].c;
+    const cols = dateCols.filter((d, i) => d.c === first + i);
+    const nameCol = first - 1;
+    const snaps = cols.map((d) => ({ snapshot_date: d.date, overall_progress: 0, block_breakdown: {} as Record<string, number> }));
+    for (let rr = r + 1; rr < rows.length; rr++) {
+      const rw = rows[rr] || [];
+      const name = str(rw[nameCol]);
+      if (!name) continue;
+      cols.forEach((d, i) => {
+        if (typeof rw[d.c] === 'number') snaps[i].block_breakdown[name] = rw[d.c] as number;
+      });
+    }
+    snaps.forEach((s) => {
+      const vals = Object.values(s.block_breakdown);
+      s.overall_progress = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    });
+    return snaps.filter((s) => Object.keys(s.block_breakdown).length > 0);
+  }
+  return [];
+}
+
+export function parseConstructionExcel(buffer: ArrayBuffer | Uint8Array, fileName: string): ParsedProjectData {
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const blocks: ParsedBlock[] = [];
+  const contracts: ParsedContract[] = [];
+  const notes: ParsedNote[] = [];
+  let snapshots: ParsedSnapshot[] = [];
+  let projectName = fileName.replace(/\.(xlsm|xlsx|xls)$/i, '');
+
+  for (const sheetName of workbook.SheetNames) {
+    const rows = readSheet(workbook.Sheets[sheetName]);
+    const up = sheetName.toLocaleUpperCase('tr-TR');
+
+    if (up.includes('SÖZLEŞME')) {
+      const { list, title } = parseContracts(rows, up.includes('KALAN') ? 'remaining' : 'completed');
+      contracts.push(...list);
+      if (title) projectName = title.replace(/[-\s]*SÖZLEŞME.*$/i, '').trim();
+      continue;
+    }
+    if (up.endsWith(' DURUM')) {
+      notes.push(...parseNotes(sheetName.replace(/\s*DURUM$/i, '').trim(), rows));
+      continue;
+    }
+    if (up.includes('HAFTALIK KARŞILAŞTIRMA')) {
+      snapshots = parseWeekly(rows);
+      continue;
+    }
+    const block = parseBlockSheet(sheetName, rows);
+    if (block) blocks.push(block);
+  }
+
+  const workItemNames = Array.from(new Set(blocks.flatMap((b) => b.items.map((i) => i.name))));
+  return { projectName, blocks, contracts, notes, snapshots, workItemNames };
 }
