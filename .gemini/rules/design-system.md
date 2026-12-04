@@ -18,6 +18,7 @@ Bu projede yapılacak tüm yeni ekranlar, paneller, kartlar, widget'lar ve anima
   - **Köşe ve Yüzey:** Yumuşak squircle/rounded köşeler (`rounded-2xl`), ince iç halka (`ring-1 ring-zinc-200/80`), temiz beyaz yüzey (`bg-white`).
   - **Widget Başlığı (`WidgetHeader`):** Renkli dairesel ikon chip'i (`size-7 rounded-full`), başlık ve alt başlık düzeni.
 - **Animasyon Erişilebilirliği:** `useReducedMotion()` her zaman kontrol edilir.
+- **iOS Tarzı Scrollbar & Layout Sabitliği:** `html { scrollbar-gutter: stable; }` kullanılır; scrollbar'lar ince (`6px`), yuvarlatılmış ve yalnızca `:hover` durumunda yarı saydam görünür, yokken layout kaymaz.
 
 ## 3. Yasaklar
 - Referans sistem dışına çıkan rastgele kart stilleri, tutarsız padding veya koyu/açık arka plan çakışmaları kullanılmaz.
