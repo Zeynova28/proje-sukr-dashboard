@@ -1,29 +1,113 @@
-import React from 'react';
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import type { Block, ProgressEntry, WorkItem } from '@/lib/supabase';
+import { Button } from '@/components/ui/button';
+import { SECTION_TABS, UNIT_OPTIONS } from '@/lib/workItemTemplates';
+import type { Block, ProgressEntry, WorkItem, WorkSection } from '@/lib/supabase';
+
+export interface NewWorkItemInput {
+  name: string;
+  unit: string;
+  weight: number;
+  category: string | null;
+}
+
+export interface UpdateWorkItemInput {
+  name: string;
+  unit: string | null;
+  weight: number;
+  category: string | null;
+}
 
 interface ProgressMatrixProps {
   blocks: Block[];
   selectedBlock: Block | undefined;
   blockId: string | null;
   blockProgress: number;
-  blockItems: WorkItem[];
+  sectionProgress: Record<WorkSection, number>;
+  sectionCounts: Record<WorkSection, number>;
+  activeSection: WorkSection;
+  onSelectSection: (section: WorkSection) => void;
+  sectionItems: WorkItem[];
+  allWorkItems: WorkItem[];
   entryIndex: Map<string, ProgressEntry>;
   onSelectBlock: (id: string) => void;
   onToggleCell: (entry: ProgressEntry | undefined, blockId: string, workItemId: string, floor: string) => void;
+  onAddWorkItem: (input: NewWorkItemInput) => Promise<boolean>;
+  onUpdateWorkItem: (item: WorkItem, input: UpdateWorkItemInput) => Promise<boolean>;
+  onDeleteWorkItem: (item: WorkItem) => Promise<boolean>;
 }
+
+const pct = (v: number) => `%${(v * 100).toFixed(1)}`;
+const fmtWeight = (w: number) =>
+  `%${Number(w).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function ProgressMatrix({
   blocks,
   selectedBlock,
   blockId,
   blockProgress,
-  blockItems,
+  sectionProgress,
+  sectionCounts,
+  activeSection,
+  onSelectSection,
+  sectionItems,
+  allWorkItems,
   entryIndex,
   onSelectBlock,
   onToggleCell,
+  onAddWorkItem,
+  onUpdateWorkItem,
+  onDeleteWorkItem,
 }: ProgressMatrixProps) {
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemUnit, setNewItemUnit] = useState('m²');
+  const [newItemWeight, setNewItemWeight] = useState('1.00');
+  const [newItemCategory, setNewItemCategory] = useState('');
+  const [customCategoryMode, setCustomCategoryMode] = useState(false);
+  const [savingItem, setSavingItem] = useState(false);
+
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editUnit, setEditUnit] = useState('');
+  const [editWeight, setEditWeight] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editCustomCategoryMode, setEditCustomCategoryMode] = useState(false);
+
+  const categoryOptions = useMemo(() => {
+    const set = new Set<string>([
+      'MİMARİ İŞLER',
+      'KABA İNŞAAT İŞLERİ',
+      'MEKANİK TESİSAT İŞLERİ',
+      'ELEKTRİK TESİSATI İŞLERİ',
+      'ÇEVRE DUVAR İŞLERİ',
+    ]);
+    allWorkItems.forEach((w) => {
+      if (w.category?.trim()) set.add(w.category.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'tr-TR'));
+  }, [allWorkItems]);
+
+  const editingItem = useMemo(
+    () => allWorkItems.find((w) => w.id === editingItemId) ?? null,
+    [allWorkItems, editingItemId]
+  );
+
+  const sectionWeightSum = useMemo(
+    () =>
+      sectionItems.reduce((sum, wi) => {
+        const w =
+          selectedBlock && selectedBlock.floors.length
+            ? entryIndex.get(`${selectedBlock.id}|${wi.id}|${selectedBlock.floors[0]}`)?.weight ?? wi.weight
+            : wi.weight;
+        return sum + Number(w);
+      }, 0),
+    [sectionItems, selectedBlock, entryIndex]
+  );
+
   if (!selectedBlock) {
     return (
       <Card className="p-8 text-center text-sm text-zinc-500">
@@ -32,93 +116,479 @@ export function ProgressMatrix({
     );
   }
 
+  const startEdit = (wi: WorkItem) => {
+    setEditingItemId(wi.id);
+    setEditName(wi.name);
+    setEditUnit(wi.unit ?? '');
+    setEditWeight(String(wi.weight));
+    setEditCategory(wi.category ?? '');
+    setEditCustomCategoryMode(false);
+  };
+
+  const handleAddSubmit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!newItemName.trim()) return;
+    const parsedWeight = Number(newItemWeight.replace(',', '.'));
+    if (!Number.isFinite(parsedWeight) || parsedWeight <= 0) return;
+
+    setSavingItem(true);
+    const ok = await onAddWorkItem({
+      name: newItemName.trim(),
+      unit: newItemUnit.trim() || 'Adet',
+      weight: parsedWeight,
+      category: newItemCategory.trim() || null,
+    });
+    setSavingItem(false);
+    if (ok) {
+      setNewItemName('');
+      setNewItemCategory('');
+      setCustomCategoryMode(false);
+      setNewItemWeight('1.00');
+    }
+  };
+
+  const handleSaveEdit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!editingItem || !editName.trim()) return;
+    const parsedWeight = Number(editWeight.replace(',', '.'));
+    if (!Number.isFinite(parsedWeight) || parsedWeight <= 0) return;
+
+    setSavingItem(true);
+    const ok = await onUpdateWorkItem(editingItem, {
+      name: editName.trim(),
+      unit: editUnit.trim() || null,
+      weight: parsedWeight,
+      category: editCategory.trim() || null,
+    });
+    setSavingItem(false);
+    if (ok) setEditingItemId(null);
+  };
+
+  const handleDelete = async () => {
+    if (!editingItem) return;
+    setSavingItem(true);
+    const ok = await onDeleteWorkItem(editingItem);
+    setSavingItem(false);
+    if (ok) setEditingItemId(null);
+  };
+
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/70 px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-zinc-500">Blok:</span>
-          <select
-            value={blockId ?? ''}
-            onChange={(e) => onSelectBlock(e.target.value)}
-            className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-          >
-            {blocks.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-          <Badge variant="outline">%{(blockProgress * 100).toFixed(1)}</Badge>
-        </div>
-        <span className="text-xs text-zinc-500">Hücreye tıklayın: %0 → %50 → %100</span>
-      </div>
-
-      <div className="max-h-[65vh] overflow-auto">
-        <table className="w-full border-collapse text-left text-xs">
-          <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50 text-[11px] font-medium uppercase text-zinc-500">
-            <tr>
-              <th className="sticky left-0 z-20 min-w-[230px] border-r border-zinc-200 bg-zinc-50 px-4 py-2.5">
-                İmalat Kalemi
-              </th>
-              <th className="px-3 py-2.5 text-center">Ağırlık</th>
-              {selectedBlock.floors.map((fl) => (
-                <th key={fl} className="min-w-[92px] px-3 py-2.5 text-center">
-                  {fl}
-                </th>
+    <>
+      <Card className="overflow-hidden">
+        {/* Blok Seçimi */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/70 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-medium text-zinc-500">Blok Seçimi:</span>
+            <select
+              value={blockId ?? ''}
+              onChange={(e) => onSelectBlock(e.target.value)}
+              className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            >
+              {blocks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100">
-            {blockItems.map((wi, i) => {
-              const showCat = wi.category && wi.category !== blockItems[i - 1]?.category;
-              const weight =
-                entryIndex.get(`${selectedBlock.id}|${wi.id}|${selectedBlock.floors[0]}`)?.weight ?? wi.weight;
+            </select>
+            <Badge variant="outline">Genel: {pct(blockProgress)}</Badge>
+          </div>
+          <span className="text-xs text-zinc-500">Yapılan işleri kutucuk ile işaretleyin</span>
+        </div>
 
-              return (
-                <React.Fragment key={wi.id}>
-                  {showCat && (
-                    <tr className="bg-zinc-50/80">
-                      <td
-                        colSpan={selectedBlock.floors.length + 2}
-                        className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600"
-                      >
-                        {wi.category}
-                      </td>
-                    </tr>
-                  )}
-                  <tr className="hover:bg-zinc-50/60">
-                    <td className="sticky left-0 border-r border-zinc-100 bg-white px-4 py-2 font-medium text-zinc-900">
-                      {wi.name}
-                    </td>
-                    <td className="px-3 py-2 text-center font-mono text-zinc-500">{Number(weight)}</td>
-                    {selectedBlock.floors.map((fl) => {
-                      const entry = entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`);
-                      const p = Math.round(Number(entry?.completion_rate ?? 0) * 100);
-                      const cellCls =
-                        p === 100
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          : p > 0
-                          ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                          : 'bg-zinc-50 text-zinc-400 border-zinc-200 hover:bg-zinc-100';
+        {/* 4 Kısım (Bölüm) Seçici */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white px-4 py-3">
+          {SECTION_TABS.map((sec) => {
+            const isActive = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                onClick={() => {
+                  onSelectSection(sec.id);
+                  setEditingItemId(null);
+                }}
+                className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                }`}
+              >
+                <span>{sec.label}</span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] ${
+                    isActive ? 'bg-amber-400 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
+                  }`}
+                >
+                  {sectionCounts[sec.id]}
+                </span>
+                <span className={isActive ? 'text-emerald-300' : 'text-emerald-700'}>
+                  {pct(sectionProgress[sec.id])}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-                      return (
-                        <td key={fl} className="px-2 py-1.5 text-center">
-                          <button
-                            onClick={() => onToggleCell(entry, selectedBlock.id, wi.id, fl)}
-                            className={`w-full rounded border py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer ${cellCls}`}
+        {/* Matris Tablosu */}
+        <div className="max-h-[62vh] overflow-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50 text-[11px] font-medium uppercase text-zinc-500">
+              <tr>
+                <th className="w-12 px-3 py-2.5 text-center">Sıra</th>
+                <th className="sticky left-0 z-20 min-w-[240px] border-r border-zinc-200 bg-zinc-50 px-4 py-2.5">
+                  İmalat Kalemi
+                </th>
+                <th className="min-w-[72px] px-3 py-2.5 text-center">Birim</th>
+                <th className="min-w-[88px] px-3 py-2.5 text-center">Pursantaj</th>
+                {selectedBlock.floors.map((fl) => (
+                  <th key={fl} className="min-w-[90px] px-3 py-2.5 text-center">
+                    {fl}
+                  </th>
+                ))}
+                <th className="min-w-[82px] px-3 py-2.5 text-center">İlerleme</th>
+                <th className="min-w-[88px] px-3 py-2.5 text-center">Düzenle</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {sectionItems.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={selectedBlock.floors.length + 6}
+                    className="px-4 py-8 text-center text-zinc-400"
+                  >
+                    Bu bölümde henüz imalat kalemi yok. Aşağıdan yeni kalem ekleyebilirsiniz.
+                  </td>
+                </tr>
+              ) : (
+                sectionItems.map((wi, i) => {
+                  const showCat = wi.category && wi.category !== sectionItems[i - 1]?.category;
+                  const weight = Number(
+                    (selectedBlock.floors.length
+                      ? entryIndex.get(`${selectedBlock.id}|${wi.id}|${selectedBlock.floors[0]}`)?.weight
+                      : undefined) ?? wi.weight
+                  );
+                  const floorAvg = selectedBlock.floors.length
+                    ? selectedBlock.floors.reduce(
+                        (sum, fl) =>
+                          sum + Number(entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`)?.completion_rate ?? 0),
+                        0
+                      ) / selectedBlock.floors.length
+                    : 0;
+                  const isEditing = editingItemId === wi.id;
+
+                  return (
+                    <React.Fragment key={wi.id}>
+                      {showCat && (
+                        <tr className="bg-zinc-50/80">
+                          <td
+                            colSpan={selectedBlock.floors.length + 6}
+                            className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600"
                           >
-                            %{p}
+                            {wi.category}
+                          </td>
+                        </tr>
+                      )}
+                      <tr className={`hover:bg-zinc-50/60 ${isEditing ? 'bg-amber-50/60' : ''}`}>
+                        <td className="px-3 py-2 text-center font-mono text-zinc-400">{i + 1}</td>
+                        <td className="sticky left-0 border-r border-zinc-100 bg-white px-4 py-2 font-medium text-zinc-900">
+                          {wi.name}
+                        </td>
+                        <td className="px-3 py-2 text-center text-zinc-600">{wi.unit || '—'}</td>
+                        <td className="px-3 py-2 text-center font-mono text-zinc-700">{fmtWeight(weight)}</td>
+                        {selectedBlock.floors.map((fl) => {
+                          const entry = entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`);
+                          const isDone = Number(entry?.completion_rate ?? 0) >= 1;
+
+                          return (
+                            <td key={fl} className="px-2 py-1.5 text-center">
+                              <label className="inline-flex items-center justify-center p-1 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={isDone}
+                                  onChange={() => onToggleCell(entry, selectedBlock.id, wi.id, fl)}
+                                  aria-label={`${wi.name} - ${fl}`}
+                                  className="h-4 w-4 rounded border-zinc-300 accent-emerald-600 cursor-pointer"
+                                />
+                              </label>
+                            </td>
+                          );
+                        })}
+                        <td className="px-3 py-2 text-center font-mono font-semibold text-zinc-800">
+                          {pct(floorAvg)}
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <button
+                            onClick={() => startEdit(wi)}
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                          >
+                            <Pencil className="h-3 w-3" /> Düzenle
                           </button>
                         </td>
-                      );
-                    })}
-                  </tr>
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+            {sectionItems.length > 0 && (
+              <tfoot className="border-t border-zinc-200 bg-zinc-50 font-semibold text-zinc-800">
+                <tr>
+                  <td className="px-3 py-2.5 text-center">—</td>
+                  <td className="sticky left-0 bg-zinc-50 px-4 py-2.5">
+                    TOPLAM ({sectionItems.length} kalem)
+                  </td>
+                  <td className="px-3 py-2.5 text-center">—</td>
+                  <td className="px-3 py-2.5 text-center font-mono">{fmtWeight(sectionWeightSum)}</td>
+                  <td
+                    colSpan={selectedBlock.floors.length}
+                    className="px-3 py-2.5 text-right font-normal text-zinc-500"
+                  >
+                    Seçili Bölüm İlerlemesi:
+                  </td>
+                  <td className="px-3 py-2.5 text-center font-mono text-emerald-700">
+                    {pct(sectionProgress[activeSection])}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+
+        {/* En Altta Yeni İmalat Kalemi Ekleme Formu */}
+        <form
+          onSubmit={handleAddSubmit}
+          className="flex flex-wrap items-end gap-3 border-t border-zinc-200 bg-zinc-50/70 p-4"
+        >
+          <div className="min-w-[220px] flex-1">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+              Yeni İmalat Kalemi ({SECTION_TABS.find((s) => s.id === activeSection)?.label})
+            </label>
+            <input
+              type="text"
+              required
+              value={newItemName}
+              onChange={(e) => setNewItemName(e.target.value)}
+              placeholder="Örn: Asma tavan imalatı"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            />
+          </div>
+          <div className="w-28">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Birim</label>
+            <input
+              type="text"
+              list="unit-options"
+              value={newItemUnit}
+              onChange={(e) => setNewItemUnit(e.target.value)}
+              placeholder="m²"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            />
+          </div>
+          <div className="w-28">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Pursantaj (%)</label>
+            <input
+              type="text"
+              required
+              value={newItemWeight}
+              onChange={(e) => setNewItemWeight(e.target.value)}
+              placeholder="1.50"
+              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            />
+          </div>
+          <div className="w-52">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Alt Grup (opsiyonel)</label>
+            {customCategoryMode ? (
+              <div className="flex gap-1">
+                <input
+                  type="text"
+                  value={newItemCategory}
+                  onChange={(e) => setNewItemCategory(e.target.value)}
+                  placeholder="Yeni alt grup..."
+                  className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomCategoryMode(false);
+                    setNewItemCategory('');
+                  }}
+                  title="Listeye dön"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <select
+                value={newItemCategory}
+                onChange={(e) => {
+                  if (e.target.value === '__NEW__') {
+                    setCustomCategoryMode(true);
+                    setNewItemCategory('');
+                  } else {
+                    setNewItemCategory(e.target.value);
+                  }
+                }}
+                className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              >
+                <option value="">Alt Grup Yok</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+                <option value="__NEW__">+ Yeni Alt Grup Yaz...</option>
+              </select>
+            )}
+          </div>
+          <Button type="submit" disabled={savingItem} size="sm" className="h-9">
+            <Plus className="h-3.5 w-3.5" /> İmalat Kalemi Ekle
+          </Button>
+          <datalist id="unit-options">
+            {UNIT_OPTIONS.map((u) => (
+              <option key={u} value={u} />
+            ))}
+          </datalist>
+        </form>
+      </Card>
+
+      {/* Sağ Yan Düzenleme Paneli (Sheet) */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px]"
+            onClick={() => setEditingItemId(null)}
+          />
+          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-6 py-4">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-950">İmalat Kalemi Düzenle</h2>
+                <p className="text-xs text-zinc-500">
+                  {SECTION_TABS.find((s) => s.id === (editingItem.section ?? 'ince'))?.label}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingItemId(null)}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200"
+                title="Kapat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="flex-1 space-y-4 overflow-y-auto p-6">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">İş Kalemi Adı</label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                  placeholder="İş kalemi adı"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Birim</label>
+                  <input
+                    type="text"
+                    list="unit-options"
+                    value={editUnit}
+                    onChange={(e) => setEditUnit(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    placeholder="m²"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">Pursantaj (%)</label>
+                  <input
+                    type="text"
+                    required
+                    value={editWeight}
+                    onChange={(e) => setEditWeight(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    placeholder="0.50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">Alt Grup (opsiyonel)</label>
+                {editCustomCategoryMode ? (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={editCategory}
+                      onChange={(e) => setEditCategory(e.target.value)}
+                      placeholder="Yeni alt grup adı..."
+                      className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditCustomCategoryMode(false);
+                        setEditCategory(editingItem.category ?? '');
+                      }}
+                      title="Listeye dön"
+                      className="rounded-lg border border-zinc-200 bg-white px-2.5 text-zinc-600 hover:bg-zinc-100"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    value={editCategory}
+                    onChange={(e) => {
+                      if (e.target.value === '__NEW__') {
+                        setEditCustomCategoryMode(true);
+                        setEditCategory('');
+                      } else {
+                        setEditCategory(e.target.value);
+                      }
+                    }}
+                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                  >
+                    <option value="">Alt Grup Yok</option>
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    <option value="__NEW__">+ Yeni Alt Grup Yaz...</option>
+                  </select>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-zinc-200 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDelete}
+                  disabled={savingItem}
+                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Sil
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditingItemId(null)}
+                  >
+                    İptal
+                  </Button>
+                  <Button type="submit" size="sm" disabled={savingItem}>
+                    <Check className="h-3.5 w-3.5" /> Kaydet
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

@@ -34,7 +34,7 @@ export function ProgressBar({
   const hClass = height === 'sm' ? 'h-1.5' : 'h-2';
 
   return (
-    <div className={`w-full overflow-hidden rounded-full bg-zinc-100 ${hClass} ${className}`}>
+    <div className={`w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800 ${hClass} ${className}`}>
       <motion.div
         className={`h-full rounded-full ${TONE_CLASSES[tone]}`}
         initial={reduce ? { width: `${clamped}%` } : { width: '0%' }}

@@ -51,7 +51,7 @@ export function Widget({
   return (
     <motion.article
       aria-label={label}
-      className={`relative isolate min-w-0 rounded-2xl bg-white p-4 sm:p-5 ring-1 ring-zinc-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-shadow hover:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.08)] ${
+      className={`relative isolate min-w-0 rounded-2xl bg-white dark:bg-zinc-900 p-4 sm:p-5 ring-1 ring-zinc-200/80 dark:ring-zinc-800 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-shadow hover:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.4)] ${
         pressable ? 'cursor-pointer' : ''
       } ${className}`}
       initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97, filter: 'blur(4px)' }}
@@ -102,8 +102,8 @@ export function WidgetHeader({
         </span>
       ) : null}
       <div className="min-w-0 flex-1 leading-tight">
-        <div className="truncate text-[13px] font-semibold text-zinc-900">{title}</div>
-        {subtitle ? <div className="truncate text-[11px] text-zinc-500">{subtitle}</div> : null}
+        <div className="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">{title}</div>
+        {subtitle ? <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{subtitle}</div> : null}
       </div>
       {extra}
     </div>

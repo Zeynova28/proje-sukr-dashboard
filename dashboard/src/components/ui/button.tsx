@@ -4,10 +4,10 @@ type Variant = 'default' | 'outline' | 'ghost' | 'destructive';
 type Size = 'sm' | 'md' | 'icon';
 
 const variantClasses: Record<Variant, string> = {
-  default: 'bg-zinc-900 text-zinc-50 hover:bg-zinc-800 border border-zinc-900',
-  outline: 'bg-white text-zinc-900 border border-zinc-200 hover:bg-zinc-50',
-  ghost: 'bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 border border-transparent',
-  destructive: 'bg-white text-red-600 border border-zinc-200 hover:bg-red-50 hover:border-red-200',
+  default: 'bg-zinc-900 text-zinc-50 hover:bg-zinc-800 border border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:border-zinc-100',
+  outline: 'bg-white text-zinc-900 border border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800',
+  ghost: 'bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 border border-transparent dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
+  destructive: 'bg-white text-red-600 border border-zinc-200 hover:bg-red-50 hover:border-red-200 dark:bg-zinc-900 dark:border-zinc-800 dark:hover:bg-red-950',
 };
 
 const sizeClasses: Record<Size, string> = {

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Sidebar, type DashboardTab } from './Sidebar';
 import { Header } from './Header';
 import type { Project } from '@/lib/supabase';
@@ -31,12 +31,38 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    const isDark = saved === 'dark';
+    setDark(isDark);
+    document.documentElement.classList.toggle('dark', isDark);
+  }, []);
+
+  const toggleDark = () => {
+    setDark((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle('dark', next);
+      localStorage.setItem('theme', next ? 'dark' : 'light');
+      return next;
+    });
+  };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-zinc-950 lg:pl-64">
+    <div
+      className={`min-h-screen bg-[#fafafa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 transition-[padding] duration-300 ${
+        collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
+      }`}
+    >
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((c) => !c)}
+        dark={dark}
+        onToggleDark={toggleDark}
         activeTab={activeTab}
         onSelectTab={onSelectTab}
         projects={projects}
@@ -48,10 +74,12 @@ export function AppShell({
       <Header
         title={title}
         subtitle={subtitle}
+        dark={dark}
+        onToggleDark={toggleDark}
         onOpenSidebar={() => setSidebarOpen(true)}
         onCreateProject={onCreateProject}
       />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">{children}</main>
     </div>
   );
 }

@@ -1,12 +1,17 @@
 'use client';
 
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Building2,
   CalendarDays,
   FileSpreadsheet,
   HardHat,
   Layers,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
+  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,7 +20,11 @@ import type { Project } from '@/lib/supabase';
 
 export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts';
 
-export const NAV_ITEMS: { id: DashboardTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+export const NAV_ITEMS: {
+  id: DashboardTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
   { id: 'overview', label: 'Blok Bazlı İlerleme', icon: Building2 },
   { id: 'matrix', label: 'Blok × Kat Matrisi', icon: Layers },
   { id: 'weekly', label: 'Haftalık Karşılaştırma', icon: CalendarDays },
@@ -25,6 +34,10 @@ export const NAV_ITEMS: { id: DashboardTab; label: string; icon: React.Component
 interface SidebarProps {
   open: boolean;
   onClose: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  dark: boolean;
+  onToggleDark: () => void;
   activeTab: DashboardTab;
   onSelectTab: (tab: DashboardTab) => void;
   projects: Project[];
@@ -34,9 +47,11 @@ interface SidebarProps {
   onDeleteProject: () => void;
 }
 
-export function Sidebar({
-  open,
-  onClose,
+function SidebarContent({
+  collapsed,
+  onToggleCollapse,
+  dark,
+  onToggleDark,
   activeTab,
   onSelectTab,
   projects,
@@ -44,54 +59,97 @@ export function Sidebar({
   onSelectProject,
   onCreateProject,
   onDeleteProject,
-}: SidebarProps) {
-  return (
-    <>
-      {/* Mobil Drawer Backdrop */}
-      <div
-        onClick={onClose}
-        className={`fixed inset-0 z-40 bg-zinc-950/50 backdrop-blur-[1px] transition-opacity duration-300 lg:hidden ${
-          open ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0'
-        }`}
-      />
+  isMobile,
+  onClose,
+}: Omit<SidebarProps, 'open'> & { isMobile?: boolean }) {
+  const compact = !isMobile && collapsed;
 
-      {/* Sabit Masaüstü Sidebar / Mobil Drawer */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-200 bg-white transition-transform duration-300 lg:z-30 lg:w-64 lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+  return (
+    <div className="flex h-full flex-col bg-white dark:bg-zinc-900">
+      {/* Üst Logo Alanı + Daraltma & Tema Switcher */}
+      <div
+        className={`flex h-16 items-center border-b border-zinc-200 dark:border-zinc-800 ${
+          compact ? 'justify-center px-2' : 'justify-between px-4'
         }`}
       >
-        {/* Logo & Mobil Kapatma */}
-        <div className="flex h-16 items-center justify-between border-b border-zinc-200 px-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-xs">
-              <HardHat className="h-4 w-4" />
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold tracking-tight text-zinc-950">Şantiye Paneli</div>
-              <div className="text-[11px] text-zinc-500">Proje & İmalat Takibi</div>
-            </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs">
+            <HardHat className="h-4 w-4" />
           </div>
+          {!compact && (
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                Şantiye Paneli
+              </div>
+              <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                İmalat & Takip
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className={`flex items-center gap-1 ${compact ? 'hidden' : ''}`}>
           <Button
             variant="ghost"
             size="icon"
-            onClick={onClose}
-            className="lg:hidden"
-            aria-label="Menüyü kapat"
+            onClick={onToggleDark}
+            title={dark ? 'Açık tema' : 'Koyu tema'}
+            aria-label="Tema değiştir"
           >
-            <X className="h-4 w-4" />
+            {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </Button>
+          {!isMobile ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleCollapse}
+              title="Menüyü daralt"
+              aria-label="Menüyü daralt"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Menüyü kapat">
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Daraltılmış modda üstte genişletme + tema butonları */}
+      {compact && (
+        <div className="flex flex-col items-center gap-1 border-b border-zinc-100 dark:border-zinc-800 py-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleCollapse}
+            title="Menüyü genişlet"
+            aria-label="Menüyü genişlet"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleDark}
+            title={dark ? 'Açık tema' : 'Koyu tema'}
+            aria-label="Tema değiştir"
+          >
+            {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
           </Button>
         </div>
+      )}
 
-        {/* Proje Seçici (Masaüstü & Mobil aynı) */}
-        <div className="border-b border-zinc-100 p-4 space-y-2">
+      {/* Proje Seçici */}
+      {!compact ? (
+        <div className="border-b border-zinc-100 dark:border-zinc-800 p-4 space-y-2">
           <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             Aktif Proje
           </label>
           <select
             value={projectId ?? ''}
             onChange={(e) => onSelectProject(e.target.value)}
-            className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
           >
             {projects.length === 0 && <option value="">Henüz proje yok</option>}
             {projects.map((p) => (
@@ -118,39 +176,98 @@ export function Sidebar({
             )}
           </div>
         </div>
+      ) : (
+        <div className="flex flex-col items-center gap-1 border-b border-zinc-100 dark:border-zinc-800 py-2">
+          <Button variant="default" size="icon" onClick={onCreateProject} title="Yeni Proje">
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
 
-        {/* Navigasyon Menüsü */}
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      {/* Navigasyon Menüsü */}
+      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+        {!compact && (
           <div className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             Görünümler
           </div>
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  onSelectTab(item.id);
-                  onClose();
-                }}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition-all cursor-pointer ${
-                  active
-                    ? 'bg-zinc-900 text-white shadow-xs'
-                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+        )}
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              title={compact ? item.label : undefined}
+              onClick={() => {
+                onSelectTab(item.id);
+                if (isMobile) onClose();
+              }}
+              className={`flex w-full items-center rounded-xl py-2.5 text-xs font-medium transition-all cursor-pointer ${
+                compact ? 'justify-center px-2' : 'gap-2.5 px-3 text-left'
+              } ${
+                active
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-zinc-100'
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 shrink-0 ${
+                  active ? 'text-white dark:text-zinc-900' : 'text-zinc-400'
                 }`}
-              >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-zinc-400'}`} />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+              />
+              {!compact && <span className="truncate">{item.label}</span>}
+            </button>
+          );
+        })}
+      </nav>
 
-        <div className="border-t border-zinc-100 px-4 py-3 text-[11px] text-zinc-400">
+      {!compact && (
+        <div className="border-t border-zinc-100 dark:border-zinc-800 px-4 py-3 text-[11px] text-zinc-400">
           Standart İnşaat Yönetim Sistemi
         </div>
+      )}
+    </div>
+  );
+}
+
+export function Sidebar(props: SidebarProps) {
+  return (
+    <>
+      {/* Masaüstü Sabit Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 hidden border-r border-zinc-200 dark:border-zinc-800 transition-[width] duration-300 lg:block ${
+          props.collapsed ? 'w-[72px]' : 'w-64'
+        }`}
+      >
+        <SidebarContent {...props} />
       </aside>
+
+      {/* Mobil Animasyonlu Yan Sheet / Drawer */}
+      <AnimatePresence>
+        {props.open && (
+          <>
+            <motion.div
+              key="drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              onClick={props.onClose}
+              className="fixed inset-0 z-40 bg-zinc-950/50 backdrop-blur-[2px] lg:hidden"
+            />
+            <motion.aside
+              key="drawer-panel"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+              className="fixed inset-y-0 left-0 z-50 w-72 border-r border-zinc-200 dark:border-zinc-800 shadow-2xl lg:hidden"
+            >
+              <SidebarContent {...props} isMobile />
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
     </>
   );
 }

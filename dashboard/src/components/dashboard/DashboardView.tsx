@@ -1,0 +1,486 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { RefreshCw } from 'lucide-react';
+import {
+  supabase,
+  fetchAll,
+  Project,
+  Block,
+  WorkItem,
+  WorkSection,
+  ProgressEntry,
+  Contract,
+  BlockNote,
+  WeeklySnapshot,
+} from '@/lib/supabase';
+import { importProject } from '@/lib/importProject';
+import { ensureStandardWorkItems } from '@/lib/workItemTemplates';
+import { AppShell } from '@/components/layout/AppShell';
+import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
+import { KpiGrid } from '@/components/dashboard/KpiGrid';
+import { BlockOverview } from '@/components/dashboard/BlockOverview';
+import {
+  ProgressMatrix,
+  type NewWorkItemInput,
+  type UpdateWorkItemInput,
+} from '@/components/dashboard/ProgressMatrix';
+import { WeeklyComparison } from '@/components/dashboard/WeeklyComparison';
+import { ContractsTable } from '@/components/dashboard/ContractsTable';
+
+const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
+const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
+const STORAGE_SECTION_KEY = 'proje_sukr_matrix_section';
+
+export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
+  const router = useRouter();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [workItems, setWorkItems] = useState<WorkItem[]>([]);
+  const [entries, setEntries] = useState<ProgressEntry[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [notes, setNotes] = useState<BlockNote[]>([]);
+  const [snapshots, setSnapshots] = useState<WeeklySnapshot[]>([]);
+  const [blockId, setBlockId] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<WorkSection>('kaba');
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const selectProject = useCallback((id: string | null) => {
+    setProjectId(id);
+    if (typeof window !== 'undefined') {
+      if (id) window.sessionStorage.setItem(STORAGE_PROJECT_KEY, id);
+      else window.sessionStorage.removeItem(STORAGE_PROJECT_KEY);
+    }
+  }, []);
+
+  const selectBlock = useCallback((id: string | null) => {
+    setBlockId(id);
+    if (typeof window !== 'undefined') {
+      if (id) window.sessionStorage.setItem(STORAGE_BLOCK_KEY, id);
+      else window.sessionStorage.removeItem(STORAGE_BLOCK_KEY);
+    }
+  }, []);
+
+  const selectSection = useCallback((sec: WorkSection) => {
+    setActiveSection(sec);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(STORAGE_SECTION_KEY, sec);
+    }
+  }, []);
+
+  const fetchProjects = useCallback(async (selectId?: string) => {
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (error) return setStatusMsg(`Hata: ${error.message}`);
+    const list = data ?? [];
+    setProjects(list);
+    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_PROJECT_KEY) : null;
+    setProjectId((cur) => {
+      if (selectId) return selectId;
+      if (cur && list.some((p) => p.id === cur)) return cur;
+      if (saved && list.some((p) => p.id === saved)) return saved;
+      return list[0]?.id ?? null;
+    });
+  }, []);
+
+  const fetchDetails = useCallback(async (pid: string) => {
+    setLoading(true);
+    try {
+      const [b, w, e, c, n, s] = await Promise.all([
+        fetchAll<Block>('blocks', pid, 'sort_order'),
+        fetchAll<WorkItem>('work_items', pid, 'sort_order'),
+        fetchAll<ProgressEntry>('progress_entries', pid),
+        fetchAll<Contract>('contracts', pid, 'created_at'),
+        fetchAll<BlockNote>('block_notes', pid, 'created_at'),
+        fetchAll<WeeklySnapshot>('weekly_snapshots', pid, 'snapshot_date'),
+      ]);
+      const added = await ensureStandardWorkItems(supabase, pid, w);
+      setBlocks(b);
+      setWorkItems(added.length ? [...w, ...added] : w);
+      setEntries(e);
+      setContracts(c);
+      setNotes(n);
+      setSnapshots(s);
+
+      const savedBlock = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_BLOCK_KEY) : null;
+      const nextBlockId = savedBlock && b.some((x) => x.id === savedBlock) ? savedBlock : b[0]?.id ?? null;
+      setBlockId(nextBlockId);
+    } catch (err) {
+      setStatusMsg(`Hata: ${(err as Error).message}`);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const savedSec = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_SECTION_KEY) : null;
+    const id = setTimeout(() => {
+      if (savedSec === 'kaba' || savedSec === 'ince' || savedSec === 'mekanik' || savedSec === 'elektrik') {
+        setActiveSection(savedSec);
+      }
+      void fetchProjects();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchProjects]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const id = setTimeout(() => {
+      void fetchDetails(projectId);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [projectId, fetchDetails]);
+
+  const handleCreateProject = async () => {
+    const name = prompt('Yeni İnşaat Projesi Adı:');
+    if (!name) return;
+    setLoading(true);
+    const floors = ['BODRUM KAT', 'ZEMİN KAT', '1.KAT', '2.KAT', 'ÇATI KATI'];
+    const items = [
+      'TUĞLA DUVAR',
+      'CEPHE KARA SIVA',
+      'MANTOLAMA',
+      'ELEKTRİK DAİRE İÇİ BORULAMA',
+      'MEKANİK TESİSAT',
+      'ŞAP',
+      'SATEN ALÇI',
+      'BOYA',
+    ];
+    try {
+      const id = await importProject(supabase, name, {
+        blocks: ['A BLOK', 'B BLOK'].map((bn) => ({
+          name: bn,
+          floors,
+          items: items.map((it) => ({
+            name: it,
+            category: null,
+            weight: 1,
+            floorRates: Object.fromEntries(floors.map((f) => [f, 0])),
+          })),
+        })),
+        contracts: [],
+        notes: [],
+        snapshots: [],
+      });
+      selectProject(id);
+      await fetchProjects(id);
+    } catch (err) {
+      setStatusMsg(`Hata: ${(err as Error).message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    const p = projects.find((x) => x.id === projectId);
+    if (!p || !confirm(`"${p.name}" projesi ve tüm verileri silinsin mi?`)) return;
+    const { error } = await supabase.from('projects').delete().eq('id', p.id);
+    if (error) return setStatusMsg(`Hata: ${error.message}`);
+    setStatusMsg(`"${p.name}" silindi.`);
+    selectProject(null);
+    fetchProjects();
+  };
+
+  const toggleCell = async (
+    entry: ProgressEntry | undefined,
+    bId: string,
+    wiId: string,
+    floor: string
+  ) => {
+    if (!projectId) return;
+    const done = entry ? Number(entry.completion_rate) >= 1 : false;
+    const next = done ? 0 : 1;
+
+    if (entry) {
+      setEntries((prev) => prev.map((p) => (p.id === entry.id ? { ...p, completion_rate: next } : p)));
+      const { error } = await supabase
+        .from('progress_entries')
+        .update({ completion_rate: next })
+        .eq('id', entry.id);
+      if (error) setStatusMsg(`Hata: ${error.message}`);
+    } else {
+      const wi = workItems.find((w) => w.id === wiId);
+      const { data, error } = await supabase
+        .from('progress_entries')
+        .insert({
+          project_id: projectId,
+          block_id: bId,
+          work_item_id: wiId,
+          floor_name: floor,
+          completion_rate: next,
+          weight: wi?.weight ?? 1,
+        })
+        .select()
+        .single();
+      if (error) setStatusMsg(`Hata: ${error.message}`);
+      if (data) setEntries((prev) => [...prev, data]);
+    }
+  };
+
+  const handleAddWorkItem = async (input: NewWorkItemInput): Promise<boolean> => {
+    if (!projectId) return false;
+    try {
+      const secItems = workItems.filter((w) => (w.section ?? 'ince') === activeSection);
+      const maxOrder = workItems.reduce((m, w) => Math.max(m, w.sort_order ?? 0), 0);
+      const { data, error } = await supabase
+        .from('work_items')
+        .insert({
+          project_id: projectId,
+          code: String(secItems.length + 1),
+          name: input.name,
+          unit: input.unit,
+          category: input.category,
+          section: activeSection,
+          weight: input.weight,
+          sort_order: maxOrder + 1,
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+
+      const created = data as WorkItem;
+      setWorkItems((prev) => [...prev, created]);
+
+      if (activeSection === 'ince' && selectedBlock && selectedBlock.floors.length > 0) {
+        const { data: entryData, error: entryErr } = await supabase
+          .from('progress_entries')
+          .insert({
+            project_id: projectId,
+            block_id: selectedBlock.id,
+            work_item_id: created.id,
+            floor_name: selectedBlock.floors[0],
+            completion_rate: 0,
+            weight: input.weight,
+          })
+          .select('*')
+          .single();
+        if (entryErr) throw entryErr;
+        if (entryData) setEntries((prev) => [...prev, entryData as ProgressEntry]);
+      }
+
+      setStatusMsg(`"${created.name}" kalemi eklendi.`);
+      return true;
+    } catch (err) {
+      setStatusMsg(`Hata: ${(err as Error).message}`);
+      return false;
+    }
+  };
+
+  const handleUpdateWorkItem = async (item: WorkItem, input: UpdateWorkItemInput): Promise<boolean> => {
+    try {
+      const { error } = await supabase.from('work_items').update(input).eq('id', item.id);
+      if (error) throw error;
+
+      const { error: entryErr } = await supabase
+        .from('progress_entries')
+        .update({ weight: input.weight })
+        .eq('work_item_id', item.id);
+      if (entryErr) throw entryErr;
+
+      setWorkItems((prev) => prev.map((w) => (w.id === item.id ? { ...w, ...input } : w)));
+      setEntries((prev) => prev.map((e) => (e.work_item_id === item.id ? { ...e, weight: input.weight } : e)));
+      setStatusMsg(`"${input.name}" güncellendi.`);
+      return true;
+    } catch (err) {
+      setStatusMsg(`Hata: ${(err as Error).message}`);
+      return false;
+    }
+  };
+
+  const handleDeleteWorkItem = async (item: WorkItem): Promise<boolean> => {
+    if (!confirm(`"${item.name}" imalat kalemi ve buna bağlı ilerleme kayıtları silinsin mi?`)) return false;
+    try {
+      const { error: entryErr } = await supabase.from('progress_entries').delete().eq('work_item_id', item.id);
+      if (entryErr) throw entryErr;
+      const { error } = await supabase.from('work_items').delete().eq('id', item.id);
+      if (error) throw error;
+
+      setWorkItems((prev) => prev.filter((w) => w.id !== item.id));
+      setEntries((prev) => prev.filter((e) => e.work_item_id !== item.id));
+      setStatusMsg(`"${item.name}" silindi.`);
+      return true;
+    } catch (err) {
+      setStatusMsg(`Hata: ${(err as Error).message}`);
+      return false;
+    }
+  };
+
+  const entryIndex = useMemo(() => {
+    const m = new Map<string, ProgressEntry>();
+    entries.forEach((e) => m.set(`${e.block_id}|${e.work_item_id}|${e.floor_name}`, e));
+    return m;
+  }, [entries]);
+
+  const blockInceIds = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    entries.forEach((e) => {
+      if (!map.has(e.block_id)) map.set(e.block_id, new Set());
+      map.get(e.block_id)!.add(e.work_item_id);
+    });
+    return map;
+  }, [entries]);
+
+  const getBlockSectionItems = useCallback(
+    (bId: string, sec: WorkSection) => {
+      if (sec === 'ince') {
+        const ids = blockInceIds.get(bId);
+        if (!ids) return [];
+        return workItems.filter((w) => (w.section ?? 'ince') === 'ince' && ids.has(w.id));
+      }
+      return workItems.filter((w) => w.section === sec);
+    },
+    [workItems, blockInceIds]
+  );
+
+  const calcSectionProgress = useCallback(
+    (b: Block, items: WorkItem[]) => {
+      let done = 0;
+      let total = 0;
+      items.forEach((wi) => {
+        const firstEntryWeight = b.floors.length
+          ? entryIndex.get(`${b.id}|${wi.id}|${b.floors[0]}`)?.weight
+          : undefined;
+        const w = Number(firstEntryWeight ?? wi.weight ?? 1);
+        b.floors.forEach((fl) => {
+          const rate = Number(entryIndex.get(`${b.id}|${wi.id}|${fl}`)?.completion_rate ?? 0);
+          total += w;
+          done += w * rate;
+        });
+      });
+      return { progress: total ? done / total : 0, done, total };
+    },
+    [entryIndex]
+  );
+
+  const blockStats = useMemo(() => {
+    return blocks.map((b) => {
+      const sectionProgress: Record<WorkSection, number> = { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
+      let done = 0;
+      let total = 0;
+      (['kaba', 'ince', 'mekanik', 'elektrik'] as const).forEach((sec) => {
+        const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec));
+        sectionProgress[sec] = res.progress;
+        done += res.done;
+        total += res.total;
+      });
+      return { ...b, progress: total ? done / total : 0, total, sectionProgress };
+    });
+  }, [blocks, calcSectionProgress, getBlockSectionItems]);
+
+  const overall = useMemo(() => {
+    const t = blockStats.reduce((s, b) => s + b.total, 0);
+    return t ? blockStats.reduce((s, b) => s + b.progress * b.total, 0) / t : 0;
+  }, [blockStats]);
+
+  const selectedBlock = blocks.find((b) => b.id === blockId);
+  const selectedBlockStats = blockStats.find((b) => b.id === blockId);
+
+  const sectionItems = useMemo(() => {
+    if (!selectedBlock) return [];
+    return getBlockSectionItems(selectedBlock.id, activeSection);
+  }, [selectedBlock, activeSection, getBlockSectionItems]);
+
+  const sectionCounts = useMemo<Record<WorkSection, number>>(() => {
+    if (!selectedBlock) return { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
+    return {
+      kaba: getBlockSectionItems(selectedBlock.id, 'kaba').length,
+      ince: getBlockSectionItems(selectedBlock.id, 'ince').length,
+      mekanik: getBlockSectionItems(selectedBlock.id, 'mekanik').length,
+      elektrik: getBlockSectionItems(selectedBlock.id, 'elektrik').length,
+    };
+  }, [selectedBlock, getBlockSectionItems]);
+
+  const activeProject = projects.find((p) => p.id === projectId);
+  const activeNav = NAV_ITEMS.find((n) => n.id === activeTab);
+
+  return (
+    <AppShell
+      title={activeNav?.label ?? 'Şantiye Paneli'}
+      subtitle={activeProject?.name ?? 'Proje seçin'}
+      activeTab={activeTab}
+      onSelectTab={(t) =>
+        router.push(
+          t === 'overview'
+            ? '/'
+            : t === 'matrix'
+            ? '/matris'
+            : t === 'weekly'
+            ? '/haftalik'
+            : '/sozlesmeler'
+        )
+      }
+      projects={projects}
+      projectId={projectId}
+      onSelectProject={selectProject}
+      onCreateProject={handleCreateProject}
+      onDeleteProject={handleDeleteProject}
+    >
+      {statusMsg && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-700 shadow-xs">
+          <span>{statusMsg}</span>
+          <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900">
+            Kapat
+          </button>
+        </div>
+      )}
+
+      {loading && (
+        <div className="flex items-center gap-2 text-xs text-zinc-500">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          Veriler yükleniyor...
+        </div>
+      )}
+
+      <KpiGrid
+        overall={overall}
+        blockCount={blocks.length}
+        workItemCount={workItems.length}
+        entryCount={entries.length}
+        contracts={contracts}
+      />
+
+      {activeTab === 'overview' && (
+        <BlockOverview
+          blockStats={blockStats}
+          notes={notes}
+          onSelectBlock={(id) => {
+            selectBlock(id);
+            router.push('/matris');
+          }}
+        />
+      )}
+
+      {activeTab === 'matrix' && (
+        <ProgressMatrix
+          blocks={blocks}
+          selectedBlock={selectedBlock}
+          blockId={blockId}
+          blockProgress={selectedBlockStats?.progress ?? 0}
+          sectionProgress={
+            selectedBlockStats?.sectionProgress ?? { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 }
+          }
+          sectionCounts={sectionCounts}
+          activeSection={activeSection}
+          onSelectSection={selectSection}
+          sectionItems={sectionItems}
+          allWorkItems={workItems}
+          entryIndex={entryIndex}
+          onSelectBlock={selectBlock}
+          onToggleCell={toggleCell}
+          onAddWorkItem={handleAddWorkItem}
+          onUpdateWorkItem={handleUpdateWorkItem}
+          onDeleteWorkItem={handleDeleteWorkItem}
+        />
+      )}
+
+      {activeTab === 'weekly' && <WeeklyComparison blockStats={blockStats} snapshots={snapshots} />}
+
+      {activeTab === 'contracts' && <ContractsTable contracts={contracts} />}
+    </AppShell>
+  );
+}

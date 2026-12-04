@@ -5,11 +5,13 @@ import { Widget, WidgetHeader, type WidgetTint } from '@/components/ui/widget';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { ProgressBar, type ProgressTone } from '@/components/ui/progress-bar';
 import { Badge } from '@/components/ui/badge';
-import type { Block, BlockNote } from '@/lib/supabase';
+import type { Block, BlockNote, WorkSection } from '@/lib/supabase';
+import { SECTION_TABS } from '@/lib/workItemTemplates';
 
 export interface BlockStat extends Block {
   progress: number;
   total: number;
+  sectionProgress?: Record<WorkSection, number>;
 }
 
 interface BlockOverviewProps {
@@ -84,6 +86,22 @@ export function BlockOverview({ blockStats, notes, onSelectBlock }: BlockOvervie
                 <span className="font-mono">{pctValue.toFixed(1)} / 100</span>
               </div>
             </div>
+
+            {b.sectionProgress && (
+              <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px]">
+                {SECTION_TABS.map((sec) => (
+                  <div
+                    key={sec.id}
+                    className="flex items-center justify-between rounded-md bg-zinc-50 px-2 py-1 text-zinc-600"
+                  >
+                    <span className="truncate">{sec.shortLabel}</span>
+                    <span className="font-mono font-semibold text-zinc-900">
+                      %{(b.sectionProgress![sec.id] * 100).toFixed(1)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {bn.length > 0 && (
               <div className="mt-3.5 space-y-1 border-t border-zinc-100 pt-3 text-xs">
