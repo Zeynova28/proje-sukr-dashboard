@@ -2,6 +2,8 @@
 
 import { Building2, CheckCircle2, FileSpreadsheet, Layers } from 'lucide-react';
 import { Widget, WidgetHeader } from '@/components/ui/widget';
+import { AnimatedNumber } from '@/components/ui/animated-number';
+import { ProgressBar } from '@/components/ui/progress-bar';
 import type { Contract } from '@/lib/supabase';
 
 interface KpiGridProps {
@@ -15,6 +17,7 @@ interface KpiGridProps {
 export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contracts }: KpiGridProps) {
   const completedContracts = contracts.filter((c) => c.status === 'completed').length;
   const remainingContracts = contracts.filter((c) => c.status === 'remaining').length;
+  const overallPct = Number((overall * 100).toFixed(1));
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -25,15 +28,14 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
           subtitle="Ağırlıklı ortalama"
           tint="green"
         />
-        <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
-          %{(overall * 100).toFixed(1)}
-        </div>
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-          <div
-            className="h-full rounded-full bg-emerald-600 transition-all duration-500"
-            style={{ width: `${Math.min(100, overall * 100)}%` }}
+        <div className="mt-4 flex items-baseline gap-0.5 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          <AnimatedNumber
+            value={overallPct}
+            prefix="%"
+            format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
           />
         </div>
+        <ProgressBar value={overallPct} tone="green" delay={0.1} height="sm" className="mt-3" />
       </Widget>
 
       <Widget index={1} label="Blok ve Alanlar">
@@ -44,7 +46,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
           tint="blue"
         />
         <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
-          {blockCount}
+          <AnimatedNumber value={blockCount} />
         </div>
         <p className="mt-2 text-[11px] text-zinc-500">Şantiye bölümü</p>
       </Widget>
@@ -57,9 +59,11 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
           tint="amber"
         />
         <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
-          {workItemCount}
+          <AnimatedNumber value={workItemCount} />
         </div>
-        <p className="mt-2 text-[11px] text-zinc-500">{entryCount} ilerleme kaydı</p>
+        <p className="mt-2 text-[11px] text-zinc-500">
+          <AnimatedNumber value={entryCount} /> ilerleme kaydı
+        </p>
       </Widget>
 
       <Widget index={3} label="Sözleşmeler">
@@ -70,7 +74,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
           tint="purple"
         />
         <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
-          {contracts.length}
+          <AnimatedNumber value={contracts.length} />
         </div>
         <p className="mt-2 text-[11px] text-zinc-500">
           {completedContracts} yapılan / {remainingContracts} kalan

@@ -1,7 +1,9 @@
 'use client';
 
-import { Building2 } from 'lucide-react';
+import { ArrowUpRight, Building2 } from 'lucide-react';
 import { Widget, WidgetHeader, type WidgetTint } from '@/components/ui/widget';
+import { AnimatedNumber } from '@/components/ui/animated-number';
+import { ProgressBar, type ProgressTone } from '@/components/ui/progress-bar';
 import { Badge } from '@/components/ui/badge';
 import type { Block, BlockNote } from '@/lib/supabase';
 
@@ -31,10 +33,16 @@ export function BlockOverview({ blockStats, notes, onSelectBlock }: BlockOvervie
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {blockStats.map((b, idx) => {
         const bn = notes.filter((n) => n.block_id === b.id);
-        const tint: WidgetTint = b.progress >= 0.75 ? 'green' : b.progress >= 0.4 ? 'amber' : 'zinc';
-        const barColor =
-          b.progress >= 0.75 ? 'bg-emerald-600' : b.progress >= 0.4 ? 'bg-amber-500' : 'bg-zinc-900';
-        const badgeVariant = b.progress >= 0.75 ? 'success' : b.progress >= 0.4 ? 'warning' : 'secondary';
+        const pctValue = Number((b.progress * 100).toFixed(1));
+
+        const tint: WidgetTint =
+          b.progress >= 0.75 ? 'green' : b.progress >= 0.4 ? 'amber' : 'zinc';
+        const tone: ProgressTone =
+          b.progress >= 0.75 ? 'green' : b.progress >= 0.4 ? 'amber' : 'zinc';
+        const badgeVariant =
+          b.progress >= 0.75 ? 'success' : b.progress >= 0.4 ? 'warning' : 'secondary';
+        const statusLabel =
+          b.progress >= 0.75 ? 'İleri Safha' : b.progress >= 0.4 ? 'Devam Ediyor' : 'Başlangıç';
 
         return (
           <Widget
@@ -49,14 +57,32 @@ export function BlockOverview({ blockStats, notes, onSelectBlock }: BlockOvervie
               title={b.name}
               subtitle={`${b.floors.length} kat / bölüm`}
               tint={tint}
-              extra={<Badge variant={badgeVariant}>%{(b.progress * 100).toFixed(1)}</Badge>}
+              extra={
+                <span className="inline-flex size-6 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition-colors group-hover:bg-zinc-900 group-hover:text-white">
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              }
             />
 
-            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                style={{ width: `${b.progress * 100}%` }}
-              />
+            {/* Panora büyük sayı + durum etiketi yerleşimi */}
+            <div className="mt-4 flex items-end justify-between gap-2">
+              <div className="text-3xl font-bold tracking-tight text-zinc-950">
+                <AnimatedNumber
+                  value={pctValue}
+                  prefix="%"
+                  format={{ minimumFractionDigits: 1, maximumFractionDigits: 1 }}
+                />
+              </div>
+              <Badge variant={badgeVariant}>{statusLabel}</Badge>
+            </div>
+
+            {/* Spring animasyonlu progress bar */}
+            <div className="mt-3 space-y-1.5">
+              <ProgressBar value={pctValue} tone={tone} delay={0.04 * idx} height="md" />
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <span>Tamamlanma</span>
+                <span className="font-mono">{pctValue.toFixed(1)} / 100</span>
+              </div>
             </div>
 
             {bn.length > 0 && (
