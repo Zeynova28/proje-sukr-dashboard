@@ -94,3 +94,13 @@ export interface WeeklySnapshot {
   overall_progress: number;
   block_breakdown: Record<string, number>;
 }
+
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: 'user' | 'admin';
+  plan: 'free' | 'pro' | 'enterprise';
+  plan_status: 'inactive' | 'active';
+  created_at: string;
+}

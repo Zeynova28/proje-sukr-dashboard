@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Sidebar, type DashboardTab } from './Sidebar';
 import { Header } from './Header';
-import type { Project } from '@/lib/supabase';
+import type { Profile, Project } from '@/lib/supabase';
 
 interface AppShellProps {
   title: string;
@@ -15,6 +15,8 @@ interface AppShellProps {
   onSelectProject: (id: string) => void;
   onCreateProject: () => void;
   onDeleteProject: () => void;
+  profile?: Profile | null;
+  onSignOut?: () => void;
   children: ReactNode;
 }
 
@@ -28,6 +30,8 @@ export function AppShell({
   onSelectProject,
   onCreateProject,
   onDeleteProject,
+  profile,
+  onSignOut,
   children,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -70,6 +74,8 @@ export function AppShell({
         onSelectProject={onSelectProject}
         onCreateProject={onCreateProject}
         onDeleteProject={onDeleteProject}
+        profile={profile}
+        onSignOut={onSignOut}
       />
       <Header
         title={title}

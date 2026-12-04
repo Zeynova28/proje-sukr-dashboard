@@ -11,14 +11,17 @@ import {
   File01Icon,
   HardHatIcon,
   Layers01Icon,
+  Logout01Icon,
   Moon01Icon,
+  ShieldUserIcon,
   SidebarLeft01Icon,
   Sun01Icon,
 } from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
-import type { Project } from '@/lib/supabase';
+import { Badge } from '@/components/ui/badge';
+import type { Profile, Project } from '@/lib/supabase';
 
-export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts';
+export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts' | 'admin';
 
 export const NAV_ITEMS: {
   id: DashboardTab;
@@ -45,6 +48,8 @@ interface SidebarProps {
   onSelectProject: (id: string) => void;
   onCreateProject: () => void;
   onDeleteProject: () => void;
+  profile?: Profile | null;
+  onSignOut?: () => void;
 }
 
 function SidebarContent({
@@ -59,6 +64,8 @@ function SidebarContent({
   onSelectProject,
   onCreateProject,
   onDeleteProject,
+  profile,
+  onSignOut,
   isMobile,
   onClose,
 }: Omit<SidebarProps, 'open'> & { isMobile?: boolean }) {
@@ -230,11 +237,56 @@ function SidebarContent({
         })}
       </nav>
 
-      {!compact && (
-        <div className="border-t border-zinc-100 dark:border-zinc-800 px-4 py-3 text-[11px] text-zinc-400">
-          Standart İnşaat Yönetim Sistemi
-        </div>
-      )}
+      {/* Alt Kısım: Admin Paneli, Kullanıcı Bilgisi & Çıkış */}
+      <div className="border-t border-zinc-100 dark:border-zinc-800 p-3 space-y-2">
+        {profile?.role === 'admin' && (
+          <button
+            title={compact ? 'Admin Paneli' : undefined}
+            onClick={() => {
+              onSelectTab('admin');
+              if (isMobile) onClose();
+            }}
+            className={`flex w-full items-center rounded-xl py-2 text-xs font-medium transition-all cursor-pointer ${
+              compact ? 'justify-center px-2' : 'gap-2.5 px-3 text-left'
+            } ${
+              activeTab === 'admin'
+                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <HugeiconsIcon icon={ShieldUserIcon} size={16} className="shrink-0" />
+            {!compact && <span>Admin Paneli</span>}
+          </button>
+        )}
+
+        {!compact && profile && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-[11px]">
+            <div className="min-w-0">
+              <div className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                {profile.full_name || profile.email}
+              </div>
+              <div className="truncate text-zinc-500 dark:text-zinc-400">{profile.email}</div>
+            </div>
+            <Badge variant={profile.role === 'admin' ? 'default' : 'success'}>
+              {profile.role === 'admin' ? 'Admin' : profile.plan.toUpperCase()}
+            </Badge>
+          </div>
+        )}
+
+        {onSignOut && (
+          <button
+            type="button"
+            onClick={onSignOut}
+            title="Çıkış Yap"
+            className={`flex w-full items-center rounded-xl py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer ${
+              compact ? 'justify-center px-2' : 'gap-2.5 px-3'
+            }`}
+          >
+            <HugeiconsIcon icon={Logout01Icon} size={16} className="shrink-0" />
+            {!compact && <span>Çıkış Yap</span>}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

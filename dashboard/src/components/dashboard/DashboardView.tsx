@@ -19,6 +19,8 @@ import { importProject } from '@/lib/importProject';
 import { ensureStandardWorkItems, SECTION_TABS } from '@/lib/workItemTemplates';
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
+import { PlanGuard } from '@/components/auth/PlanGuard';
+import type { Profile } from '@/lib/supabase';
 import { KpiGrid } from '@/components/dashboard/KpiGrid';
 import { BlockOverview } from '@/components/dashboard/BlockOverview';
 import {
@@ -34,6 +36,14 @@ const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
 const STORAGE_SECTION_KEY = 'proje_sukr_matrix_section';
 
 export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
+  return (
+    <PlanGuard>
+      {(profile) => <DashboardContent activeTab={activeTab} profile={profile} />}
+    </PlanGuard>
+  );
+}
+
+function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; profile: Profile }) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -496,11 +506,13 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
       onSelectTab={(t) =>
         router.push(
           t === 'overview'
-            ? '/'
+            ? '/panel'
             : t === 'matrix'
             ? '/matris'
             : t === 'weekly'
             ? '/haftalik'
+            : t === 'admin'
+            ? '/admin'
             : '/sozlesmeler'
         )
       }
@@ -509,6 +521,11 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
       onSelectProject={selectProject}
       onCreateProject={handleCreateProject}
       onDeleteProject={handleDeleteProject}
+      profile={profile}
+      onSignOut={async () => {
+        await supabase.auth.signOut();
+        router.replace('/giris');
+      }}
     >
       {statusMsg && (
         <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs">
