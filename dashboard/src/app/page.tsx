@@ -14,21 +14,13 @@ import {
   WeeklySnapshot,
 } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
-import { Navbar } from '@/components/dashboard/Navbar';
+import { AppShell } from '@/components/layout/AppShell';
+import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { KpiGrid } from '@/components/dashboard/KpiGrid';
 import { BlockOverview } from '@/components/dashboard/BlockOverview';
 import { ProgressMatrix } from '@/components/dashboard/ProgressMatrix';
 import { WeeklyComparison } from '@/components/dashboard/WeeklyComparison';
 import { ContractsTable } from '@/components/dashboard/ContractsTable';
-
-type Tab = 'overview' | 'matrix' | 'weekly' | 'contracts';
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'overview', label: 'Blok Bazlı İlerleme' },
-  { id: 'matrix', label: 'Blok × Kat İmalat Matrisi' },
-  { id: 'weekly', label: 'Haftalık Karşılaştırma' },
-  { id: 'contracts', label: 'Sözleşmeler & Taşeronlar' },
-];
 
 export default function ConstructionDashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -40,7 +32,7 @@ export default function ConstructionDashboard() {
   const [notes, setNotes] = useState<BlockNote[]>([]);
   const [snapshots, setSnapshots] = useState<WeeklySnapshot[]>([]);
   const [blockId, setBlockId] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<DashboardTab>('overview');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -204,85 +196,72 @@ export default function ConstructionDashboard() {
     return workItems.filter((w) => ids.has(w.id));
   }, [selectedBlock, entries, workItems]);
 
+  const activeProject = projects.find((p) => p.id === projectId);
+  const activeNav = NAV_ITEMS.find((n) => n.id === tab);
+
   return (
-    <div className="min-h-screen bg-[#fafafa] text-zinc-950">
-      <Navbar
-        projects={projects}
-        projectId={projectId}
-        onSelectProject={setProjectId}
-        onCreateProject={handleCreateProject}
-        onDeleteProject={handleDeleteProject}
+    <AppShell
+      title={activeNav?.label ?? 'Şantiye Paneli'}
+      subtitle={activeProject?.name ?? 'Proje seçin'}
+      activeTab={tab}
+      onSelectTab={setTab}
+      projects={projects}
+      projectId={projectId}
+      onSelectProject={setProjectId}
+      onCreateProject={handleCreateProject}
+      onDeleteProject={handleDeleteProject}
+    >
+      {statusMsg && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-700 shadow-xs">
+          <span>{statusMsg}</span>
+          <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900">
+            Kapat
+          </button>
+        </div>
+      )}
+
+      {loading && (
+        <div className="flex items-center gap-2 text-xs text-zinc-500">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          Veriler yükleniyor...
+        </div>
+      )}
+
+      <KpiGrid
+        overall={overall}
+        blockCount={blocks.length}
+        workItemCount={workItems.length}
+        entryCount={entries.length}
+        contracts={contracts}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {statusMsg && (
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-700 shadow-xs">
-            <span>{statusMsg}</span>
-            <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900">
-              Kapat
-            </button>
-          </div>
-        )}
-
-        {loading && (
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            Veriler yükleniyor...
-          </div>
-        )}
-
-        <KpiGrid
-          overall={overall}
-          blockCount={blocks.length}
-          workItemCount={workItems.length}
-          entryCount={entries.length}
-          contracts={contracts}
+      {tab === 'overview' && (
+        <BlockOverview
+          blockStats={blockStats}
+          notes={notes}
+          onSelectBlock={(id) => {
+            setBlockId(id);
+            setTab('matrix');
+          }}
         />
+      )}
 
-        <div className="flex gap-1 overflow-x-auto border-b border-zinc-200">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`whitespace-nowrap border-b-2 px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                tab === t.id
-                  ? 'border-zinc-900 text-zinc-950'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {tab === 'matrix' && (
+        <ProgressMatrix
+          blocks={blocks}
+          selectedBlock={selectedBlock}
+          blockId={blockId}
+          blockProgress={blockStats.find((b) => b.id === blockId)?.progress ?? 0}
+          blockItems={blockItems}
+          entryIndex={entryIndex}
+          onSelectBlock={setBlockId}
+          onToggleCell={toggleCell}
+        />
+      )}
 
-        {tab === 'overview' && (
-          <BlockOverview
-            blockStats={blockStats}
-            notes={notes}
-            onSelectBlock={(id) => {
-              setBlockId(id);
-              setTab('matrix');
-            }}
-          />
-        )}
+      {tab === 'weekly' && <WeeklyComparison blockStats={blockStats} snapshots={snapshots} />}
 
-        {tab === 'matrix' && (
-          <ProgressMatrix
-            blocks={blocks}
-            selectedBlock={selectedBlock}
-            blockId={blockId}
-            blockProgress={blockStats.find((b) => b.id === blockId)?.progress ?? 0}
-            blockItems={blockItems}
-            entryIndex={entryIndex}
-            onSelectBlock={setBlockId}
-            onToggleCell={toggleCell}
-          />
-        )}
-
-        {tab === 'weekly' && <WeeklyComparison blockStats={blockStats} snapshots={snapshots} />}
-
-        {tab === 'contracts' && <ContractsTable contracts={contracts} />}
-      </main>
-    </div>
+      {tab === 'contracts' && <ContractsTable contracts={contracts} />}
+    </AppShell>
   );
 }

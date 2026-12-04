@@ -1,5 +1,7 @@
+'use client';
+
 import { Building2, CheckCircle2, FileSpreadsheet, Layers } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Widget, WidgetHeader } from '@/components/ui/widget';
 import type { Contract } from '@/lib/supabase';
 
 interface KpiGridProps {
@@ -15,59 +17,65 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
   const remainingContracts = contracts.filter((c) => c.status === 'remaining').length;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-zinc-500">Genel İlerleme</CardTitle>
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-semibold tracking-tight text-zinc-950">
-            %{(overall * 100).toFixed(1)}
-          </div>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-            <div
-              className="h-full bg-zinc-900 transition-all"
-              style={{ width: `${Math.min(100, overall * 100)}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <Widget index={0} label="Genel İlerleme">
+        <WidgetHeader
+          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+          title="Genel İlerleme"
+          subtitle="Ağırlıklı ortalama"
+          tint="green"
+        />
+        <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          %{(overall * 100).toFixed(1)}
+        </div>
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+          <div
+            className="h-full rounded-full bg-emerald-600 transition-all duration-500"
+            style={{ width: `${Math.min(100, overall * 100)}%` }}
+          />
+        </div>
+      </Widget>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-zinc-500">Blok / Alan</CardTitle>
-          <Building2 className="h-4 w-4 text-zinc-400" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-semibold tracking-tight text-zinc-950">{blockCount}</div>
-          <p className="mt-1 text-xs text-zinc-500">Aktif takip edilen alan</p>
-        </CardContent>
-      </Card>
+      <Widget index={1} label="Blok ve Alanlar">
+        <WidgetHeader
+          icon={<Building2 className="h-3.5 w-3.5" />}
+          title="Blok / Alan"
+          subtitle="Aktif takip edilen"
+          tint="blue"
+        />
+        <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          {blockCount}
+        </div>
+        <p className="mt-2 text-[11px] text-zinc-500">Şantiye bölümü</p>
+      </Widget>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-zinc-500">İmalat Kalemi</CardTitle>
-          <Layers className="h-4 w-4 text-zinc-400" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-semibold tracking-tight text-zinc-950">{workItemCount}</div>
-          <p className="mt-1 text-xs text-zinc-500">{entryCount} ilerleme kaydı</p>
-        </CardContent>
-      </Card>
+      <Widget index={2} label="İmalat Kalemi">
+        <WidgetHeader
+          icon={<Layers className="h-3.5 w-3.5" />}
+          title="İmalat Kalemi"
+          subtitle="Standart kalemler"
+          tint="amber"
+        />
+        <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          {workItemCount}
+        </div>
+        <p className="mt-2 text-[11px] text-zinc-500">{entryCount} ilerleme kaydı</p>
+      </Widget>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-zinc-500">Sözleşmeler</CardTitle>
-          <FileSpreadsheet className="h-4 w-4 text-zinc-400" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-semibold tracking-tight text-zinc-950">{contracts.length}</div>
-          <p className="mt-1 text-xs text-zinc-500">
-            {completedContracts} yapılan / {remainingContracts} kalan
-          </p>
-        </CardContent>
-      </Card>
+      <Widget index={3} label="Sözleşmeler">
+        <WidgetHeader
+          icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+          title="Sözleşmeler"
+          subtitle="Taşeron takibi"
+          tint="purple"
+        />
+        <div className="mt-4 text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl">
+          {contracts.length}
+        </div>
+        <p className="mt-2 text-[11px] text-zinc-500">
+          {completedContracts} yapılan / {remainingContracts} kalan
+        </p>
+      </Widget>
     </div>
   );
 }
