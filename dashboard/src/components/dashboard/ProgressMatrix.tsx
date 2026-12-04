@@ -176,13 +176,13 @@ export function ProgressMatrix({
     <>
       <Card className="overflow-hidden">
         {/* Blok Seçimi */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/70 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-xs font-medium text-zinc-500">Blok Seçimi:</span>
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Blok Seçimi:</span>
             <select
               value={blockId ?? ''}
               onChange={(e) => onSelectBlock(e.target.value)}
-              className="h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              className="h-8 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
             >
               {blocks.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -192,11 +192,11 @@ export function ProgressMatrix({
             </select>
             <Badge variant="outline">Genel: {pct(blockProgress)}</Badge>
           </div>
-          <span className="text-xs text-zinc-500">Yapılan işleri kutucuk ile işaretleyin</span>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">Yapılan işleri kutucuk ile işaretleyin</span>
         </div>
 
         {/* 4 Kısım (Bölüm) Seçici */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3">
           {SECTION_TABS.map((sec) => {
             const isActive = activeSection === sec.id;
             return (
@@ -208,19 +208,21 @@ export function ProgressMatrix({
                 }}
                 className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100'
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
+                    : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700'
                 }`}
               >
                 <span>{sec.label}</span>
                 <span
                   className={`rounded px-1.5 py-0.5 text-[10px] ${
-                    isActive ? 'bg-amber-400 text-zinc-950' : 'bg-zinc-200 text-zinc-700'
+                    isActive
+                      ? 'bg-amber-400 text-zinc-950'
+                      : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300'
                   }`}
                 >
                   {sectionCounts[sec.id]}
                 </span>
-                <span className={isActive ? 'text-emerald-300' : 'text-emerald-700'}>
+                <span className={isActive ? 'text-emerald-300 dark:text-emerald-700' : 'text-emerald-700 dark:text-emerald-400'}>
                   {pct(sectionProgress[sec.id])}
                 </span>
               </button>
@@ -231,10 +233,10 @@ export function ProgressMatrix({
         {/* Matris Tablosu */}
         <div className="max-h-[62vh] overflow-auto">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50 text-[11px] font-medium uppercase text-zinc-500">
+            <thead className="sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[11px] font-medium uppercase text-zinc-500 dark:text-zinc-400">
               <tr>
                 <th className="w-12 px-3 py-2.5 text-center">Sıra</th>
-                <th className="sticky left-0 z-20 min-w-[240px] border-r border-zinc-200 bg-zinc-50 px-4 py-2.5">
+                <th className="sticky left-0 z-20 min-w-[240px] border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-4 py-2.5">
                   İmalat Kalemi
                 </th>
                 <th className="min-w-[72px] px-3 py-2.5 text-center">Birim</th>
@@ -248,7 +250,7 @@ export function ProgressMatrix({
                 <th className="min-w-[88px] px-3 py-2.5 text-center">Düzenle</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {sectionItems.length === 0 ? (
                 <tr>
                   <td
@@ -278,22 +280,22 @@ export function ProgressMatrix({
                   return (
                     <React.Fragment key={wi.id}>
                       {showCat && (
-                        <tr className="bg-zinc-50/80">
+                        <tr className="bg-zinc-50/80 dark:bg-zinc-800/50">
                           <td
                             colSpan={selectedBlock.floors.length + 6}
-                            className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600"
+                            className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
                           >
                             {wi.category}
                           </td>
                         </tr>
                       )}
-                      <tr className={`hover:bg-zinc-50/60 ${isEditing ? 'bg-amber-50/60' : ''}`}>
+                      <tr className={`hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40 ${isEditing ? 'bg-amber-50/60 dark:bg-amber-950/30' : ''}`}>
                         <td className="px-3 py-2 text-center font-mono text-zinc-400">{i + 1}</td>
-                        <td className="sticky left-0 border-r border-zinc-100 bg-white px-4 py-2 font-medium text-zinc-900">
+                        <td className="sticky left-0 border-r border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2 font-medium text-zinc-900 dark:text-zinc-100">
                           {wi.name}
                         </td>
-                        <td className="px-3 py-2 text-center text-zinc-600">{wi.unit || '—'}</td>
-                        <td className="px-3 py-2 text-center font-mono text-zinc-700">{fmtWeight(weight)}</td>
+                        <td className="px-3 py-2 text-center text-zinc-600 dark:text-zinc-400">{wi.unit || '—'}</td>
+                        <td className="px-3 py-2 text-center font-mono text-zinc-700 dark:text-zinc-300">{fmtWeight(weight)}</td>
                         {selectedBlock.floors.map((fl) => {
                           const entry = entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`);
                           const isDone = Number(entry?.completion_rate ?? 0) >= 1;

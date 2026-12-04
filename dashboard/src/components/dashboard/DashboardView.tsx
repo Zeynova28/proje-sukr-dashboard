@@ -421,9 +421,9 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
       onDeleteProject={handleDeleteProject}
     >
       {statusMsg && (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs text-zinc-700 shadow-xs">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs">
           <span>{statusMsg}</span>
-          <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900">
+          <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
             Kapat
           </button>
         </div>

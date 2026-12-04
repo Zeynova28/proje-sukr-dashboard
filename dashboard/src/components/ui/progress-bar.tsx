@@ -8,7 +8,7 @@ const TONE_CLASSES: Record<ProgressTone, string> = {
   green: 'bg-emerald-500',
   amber: 'bg-amber-500',
   blue: 'bg-blue-600',
-  zinc: 'bg-zinc-900',
+  zinc: 'bg-zinc-900 dark:bg-zinc-200',
   rose: 'bg-rose-500',
 };
 
