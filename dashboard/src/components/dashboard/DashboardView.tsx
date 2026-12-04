@@ -358,23 +358,33 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
   );
 
   const blockStats = useMemo(() => {
+    const SECTION_WEIGHTS: Record<WorkSection, number> = {
+      kaba: 0.3,
+      ince: 0.35,
+      mekanik: 0.2,
+      elektrik: 0.15,
+    };
     return blocks.map((b) => {
       const sectionProgress: Record<WorkSection, number> = { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
-      let done = 0;
       let total = 0;
       (['kaba', 'ince', 'mekanik', 'elektrik'] as const).forEach((sec) => {
         const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec));
         sectionProgress[sec] = res.progress;
-        done += res.done;
         total += res.total;
       });
-      return { ...b, progress: total ? done / total : 0, total, sectionProgress };
+      const progress =
+        sectionProgress.kaba * SECTION_WEIGHTS.kaba +
+        sectionProgress.ince * SECTION_WEIGHTS.ince +
+        sectionProgress.mekanik * SECTION_WEIGHTS.mekanik +
+        sectionProgress.elektrik * SECTION_WEIGHTS.elektrik;
+      return { ...b, progress, total, sectionProgress };
     });
   }, [blocks, calcSectionProgress, getBlockSectionItems]);
 
   const overall = useMemo(() => {
-    const t = blockStats.reduce((s, b) => s + b.total, 0);
-    return t ? blockStats.reduce((s, b) => s + b.progress * b.total, 0) / t : 0;
+    return blockStats.length
+      ? blockStats.reduce((s, b) => s + b.progress, 0) / blockStats.length
+      : 0;
   }, [blockStats]);
 
   const activeSectionOverall = useMemo(() => {

@@ -66,11 +66,14 @@ export function BlockOverview({
     setSaving(true);
     try {
       const cleanOngoing = ongoingList
-        .map((s) => s.trim())
+        .map((s) => s.trim().toLocaleUpperCase('tr-TR'))
         .filter(Boolean)
-        .slice(0, MAX_ONGOING);
+        .slice(0, MAX_ONGOING)
+        .map((s) =>
+          /DEVAM EDİYOR\.?$|TAMAMLANDI\.?$/i.test(s) ? s : `${s} DEVAM EDİYOR.`
+        );
       const cleanPlanned = plannedList
-        .map((s) => s.trim())
+        .map((s) => s.trim().toLocaleUpperCase('tr-TR'))
         .filter(Boolean)
         .slice(0, MAX_PLANNED);
       await onSaveBlockNotes(editingBlock.id, cleanOngoing, cleanPlanned);
@@ -178,17 +181,17 @@ export function BlockOverview({
                   {ongoingNotes.map((n) => (
                     <div
                       key={n.id}
-                      className="truncate font-medium text-emerald-600 dark:text-emerald-400"
+                      className="truncate font-medium uppercase text-emerald-600 dark:text-emerald-400"
                     >
-                      ● {n.content}
+                      ● {n.content.toLocaleUpperCase('tr-TR')}
                     </div>
                   ))}
                   {plannedNotes.map((n) => (
                     <div
                       key={n.id}
-                      className="truncate font-medium text-amber-600 dark:text-amber-400"
+                      className="truncate font-medium uppercase text-amber-600 dark:text-amber-400"
                     >
-                      ○ Planlanan: {n.content}
+                      ○ PLANLANAN: {n.content.toLocaleUpperCase('tr-TR')}
                     </div>
                   ))}
                 </div>
@@ -267,8 +270,8 @@ export function BlockOverview({
                           onChange={(e) =>
                             setOngoingList((prev) => prev.map((x, idx) => (idx === i ? e.target.value : x)))
                           }
-                          placeholder={`${i + 1}. devam eden iş (örn: ASMA TAVAN DEVAM EDİYOR)`}
-                          className="h-9 flex-1 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-zinc-900 px-3 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          placeholder={`${i + 1}. devam eden iş (örn: ASMA TAVAN)`}
+                          className="h-9 flex-1 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-zinc-900 px-3 uppercase text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                         {ongoingList.length > 1 && (
                           <Button
@@ -314,7 +317,7 @@ export function BlockOverview({
                             setPlannedList((prev) => prev.map((x, idx) => (idx === i ? e.target.value : x)))
                           }
                           placeholder={`${i + 1}. planlanan iş (örn: SATEN ALÇI)`}
-                          className="h-9 flex-1 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-white dark:bg-zinc-900 px-3 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          className="h-9 flex-1 rounded-lg border border-amber-200 dark:border-amber-800/70 bg-white dark:bg-zinc-900 px-3 uppercase text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
                         />
                         {plannedList.length > 1 && (
                           <Button
