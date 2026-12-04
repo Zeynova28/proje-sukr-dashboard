@@ -16,7 +16,7 @@ import {
   WeeklySnapshot,
 } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
-import { ensureStandardWorkItems } from '@/lib/workItemTemplates';
+import { ensureStandardWorkItems, SECTION_TABS } from '@/lib/workItemTemplates';
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { KpiGrid } from '@/components/dashboard/KpiGrid';
@@ -377,6 +377,17 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
     return t ? blockStats.reduce((s, b) => s + b.progress * b.total, 0) / t : 0;
   }, [blockStats]);
 
+  const activeSectionOverall = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    blocks.forEach((b) => {
+      const res = calcSectionProgress(b, getBlockSectionItems(b.id, activeSection));
+      done += res.done;
+      total += res.total;
+    });
+    return total ? done / total : 0;
+  }, [blocks, activeSection, calcSectionProgress, getBlockSectionItems]);
+
   const selectedBlock = blocks.find((b) => b.id === blockId);
   const selectedBlockStats = blockStats.find((b) => b.id === blockId);
 
@@ -476,7 +487,12 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
       )}
 
       <KpiGrid
-        overall={overall}
+        overall={activeTab === 'matrix' ? activeSectionOverall : overall}
+        overallSubtitle={
+          activeTab === 'matrix'
+            ? `${SECTION_TABS.find((s) => s.id === activeSection)?.label ?? ''} (Tüm Bloklar)`
+            : 'Ağırlıklı ortalama'
+        }
         blockCount={blocks.length}
         workItemCount={workItems.length}
         entryCount={entries.length}

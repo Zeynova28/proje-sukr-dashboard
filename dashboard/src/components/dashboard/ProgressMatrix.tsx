@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -240,7 +240,6 @@ export function ProgressMatrix({
                 <th className="sticky left-0 z-20 min-w-[240px] border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-4 py-2.5">
                   İmalat Kalemi
                 </th>
-                <th className="min-w-[72px] px-3 py-2.5 text-center">Birim</th>
                 <th className="min-w-[88px] px-3 py-2.5 text-center">Pursantaj</th>
                 {selectedBlock.floors.map((fl) => (
                   <th key={fl} className="min-w-[90px] px-3 py-2.5 text-center">
@@ -248,14 +247,13 @@ export function ProgressMatrix({
                   </th>
                 ))}
                 <th className="min-w-[82px] px-3 py-2.5 text-center">İlerleme</th>
-                <th className="min-w-[88px] px-3 py-2.5 text-center">Düzenle</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {sectionItems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={selectedBlock.floors.length + 6}
+                    colSpan={selectedBlock.floors.length + 4}
                     className="px-4 py-8 text-center text-zinc-400"
                   >
                     Bu bölümde henüz imalat kalemi yok. Aşağıdan yeni kalem ekleyebilirsiniz.
@@ -283,7 +281,7 @@ export function ProgressMatrix({
                       {showCat && (
                         <tr className="bg-zinc-50/80 dark:bg-zinc-800/50">
                           <td
-                            colSpan={selectedBlock.floors.length + 6}
+                            colSpan={selectedBlock.floors.length + 4}
                             className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
                           >
                             {wi.category}
@@ -293,9 +291,15 @@ export function ProgressMatrix({
                       <tr className={`hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40 ${isEditing ? 'bg-amber-50/60 dark:bg-amber-950/30' : ''}`}>
                         <td className="px-3 py-2 text-center font-mono text-zinc-400">{i + 1}</td>
                         <td className="sticky left-0 border-r border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2 font-medium text-zinc-900 dark:text-zinc-100">
-                          {wi.name}
+                          <button
+                            type="button"
+                            onClick={() => startEdit(wi)}
+                            title="Düzenlemek için tıklayın"
+                            className="text-left hover:text-amber-600 dark:hover:text-amber-400 hover:underline underline-offset-2 cursor-pointer transition-colors"
+                          >
+                            {wi.name}
+                          </button>
                         </td>
-                        <td className="px-3 py-2 text-center text-zinc-600 dark:text-zinc-400">{wi.unit || '—'}</td>
                         <td className="px-3 py-2 text-center font-mono text-zinc-700 dark:text-zinc-300">{fmtWeight(weight)}</td>
                         {selectedBlock.floors.map((fl) => {
                           const entry = entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`);
@@ -318,14 +322,6 @@ export function ProgressMatrix({
                         <td className="px-3 py-2 text-center font-mono font-semibold text-zinc-800 dark:text-zinc-200">
                           {pct(floorAvg)}
                         </td>
-                        <td className="px-3 py-2 text-center">
-                          <button
-                            onClick={() => startEdit(wi)}
-                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" /> Düzenle
-                          </button>
-                        </td>
                       </tr>
                     </React.Fragment>
                   );
@@ -339,18 +335,18 @@ export function ProgressMatrix({
                   <td className="sticky left-0 bg-zinc-50 dark:bg-zinc-900 px-4 py-2.5">
                     TOPLAM ({sectionItems.length} kalem)
                   </td>
-                  <td className="px-3 py-2.5 text-center">—</td>
                   <td className="px-3 py-2.5 text-center font-mono">{fmtWeight(sectionWeightSum)}</td>
                   <td
                     colSpan={selectedBlock.floors.length}
-                    className="px-3 py-2.5 text-right font-normal text-zinc-500 dark:text-zinc-400"
+                    className="px-3 py-2.5 text-right font-semibold uppercase text-zinc-600 dark:text-zinc-300"
                   >
-                    Seçili Bölüm İlerlemesi:
+                    {selectedBlock.name} -{' '}
+                    {(SECTION_TABS.find((s) => s.id === activeSection)?.label ?? '').toLocaleUpperCase('tr-TR')}{' '}
+                    İLERLEMESİ:
                   </td>
                   <td className="px-3 py-2.5 text-center font-mono text-emerald-700 dark:text-emerald-400">
                     {pct(sectionProgress[activeSection])}
                   </td>
-                  <td />
                 </tr>
               </tfoot>
             )}

@@ -14,13 +14,21 @@ import type { Contract } from '@/lib/supabase';
 
 interface KpiGridProps {
   overall: number;
+  overallSubtitle?: string;
   blockCount: number;
   workItemCount: number;
   entryCount: number;
   contracts: Contract[];
 }
 
-export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contracts }: KpiGridProps) {
+export function KpiGrid({
+  overall,
+  overallSubtitle = 'Ağırlıklı ortalama',
+  blockCount,
+  workItemCount,
+  entryCount,
+  contracts,
+}: KpiGridProps) {
   const completedContracts = contracts.filter((c) => c.status === 'completed').length;
   const remainingContracts = contracts.filter((c) => c.status === 'remaining').length;
   const overallPct = Number((overall * 100).toFixed(1));
@@ -31,7 +39,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
         <WidgetHeader
           icon={<HugeiconsIcon icon={CheckmarkBadge01Icon} size={15} />}
           title="Genel İlerleme"
-          subtitle="Ağırlıklı ortalama"
+          subtitle={overallSubtitle}
           tint="green"
           extra={
             <span className="text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
