@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ParsedBlock, ParsedProjectData } from './excelParser';
+import { ensureStandardWorkItems } from './workItemTemplates';
 
 const chunk = <T,>(arr: T[], size: number) =>
   Array.from({ length: Math.ceil(arr.length / size) }, (_, i) => arr.slice(i * size, i * size + size));
@@ -41,7 +42,7 @@ export async function importProject(
     const rows = await must(
       supabase
         .from('work_items')
-        .insert(part.map((k) => ({ project_id: projectId, ...wiMap.get(k)!, sort_order: wiKeys.indexOf(k) })))
+        .insert(part.map((k) => ({ project_id: projectId, ...wiMap.get(k)!, section: 'ince', sort_order: wiKeys.indexOf(k) })))
         .select('id,name,category'),
       'İmalat kalemleri'
     );
@@ -105,6 +106,22 @@ export async function importProject(
       supabase.from('weekly_snapshots').insert(data.snapshots.map((s) => ({ ...s, project_id: projectId }))),
       'Haftalık özet'
     );
+
+  await ensureStandardWorkItems(
+    supabase,
+    projectId,
+    wiKeys.map((k, idx) => ({
+      id: wiIds.get(k)!,
+      project_id: projectId,
+      code: null,
+      name: wiMap.get(k)!.name,
+      category: wiMap.get(k)!.category,
+      section: 'ince',
+      unit: null,
+      weight: wiMap.get(k)!.weight,
+      sort_order: idx,
+    }))
+  );
 
   log(`Tamamlandı: ${data.blocks.length} blok, ${entries.length} kayıt, ${data.contracts.length} sözleşme, ${notes.length} not.`);
   return projectId;

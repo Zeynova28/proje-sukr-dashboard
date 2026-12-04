@@ -44,12 +44,16 @@ export interface Block {
   sort_order: number;
 }
 
+export type WorkSection = 'kaba' | 'ince' | 'mekanik' | 'elektrik';
+
 export interface WorkItem {
   id: string;
   project_id: string;
   code: string | null;
   name: string;
   category: string | null;
+  section: WorkSection;
+  unit: string | null;
   weight: number;
   sort_order: number;
 }
