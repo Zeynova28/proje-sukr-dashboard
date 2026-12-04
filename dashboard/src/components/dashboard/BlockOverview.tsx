@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowUpRight, Building2 } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ArrowUpRight01Icon, Building01Icon } from '@hugeicons/core-free-icons';
 import { Widget, WidgetHeader, type WidgetTint } from '@/components/ui/widget';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { ProgressBar, type ProgressTone } from '@/components/ui/progress-bar';
@@ -55,13 +56,13 @@ export function BlockOverview({ blockStats, notes, onSelectBlock }: BlockOvervie
             label={b.name}
           >
             <WidgetHeader
-              icon={<Building2 className="h-3.5 w-3.5" />}
+              icon={<HugeiconsIcon icon={Building01Icon} size={15} />}
               title={b.name}
               subtitle={`${b.floors.length} kat / bölüm`}
               tint={tint}
               extra={
                 <span className="inline-flex size-6 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 transition-colors">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} />
                 </span>
               }
             />

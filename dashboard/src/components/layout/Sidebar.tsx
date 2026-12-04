@@ -1,20 +1,20 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
-  Building2,
-  CalendarDays,
-  FileSpreadsheet,
-  HardHat,
-  Layers,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Sun,
-  Trash2,
-  X,
-} from 'lucide-react';
+  Add01Icon,
+  Building01Icon,
+  Calendar01Icon,
+  Cancel01Icon,
+  Delete01Icon,
+  File01Icon,
+  HardHatIcon,
+  Layers01Icon,
+  Moon01Icon,
+  SidebarLeft01Icon,
+  Sun01Icon,
+} from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
 import type { Project } from '@/lib/supabase';
 
@@ -23,12 +23,12 @@ export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts';
 export const NAV_ITEMS: {
   id: DashboardTab;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: IconSvgElement;
 }[] = [
-  { id: 'overview', label: 'Blok Bazlı İlerleme', icon: Building2 },
-  { id: 'matrix', label: 'Blok × Kat Matrisi', icon: Layers },
-  { id: 'weekly', label: 'Haftalık Karşılaştırma', icon: CalendarDays },
-  { id: 'contracts', label: 'Sözleşmeler & Taşeron', icon: FileSpreadsheet },
+  { id: 'overview', label: 'Blok Bazlı İlerleme', icon: Building01Icon },
+  { id: 'matrix', label: 'Blok × Kat Matrisi', icon: Layers01Icon },
+  { id: 'weekly', label: 'Haftalık Karşılaştırma', icon: Calendar01Icon },
+  { id: 'contracts', label: 'Sözleşmeler & Taşeron', icon: File01Icon },
 ];
 
 interface SidebarProps {
@@ -74,7 +74,7 @@ function SidebarContent({
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs">
-            <HardHat className="h-4 w-4" />
+            <HugeiconsIcon icon={HardHatIcon} size={16} />
           </div>
           {!compact && (
             <div className="min-w-0 leading-tight">
@@ -96,7 +96,11 @@ function SidebarContent({
             title={dark ? 'Açık tema' : 'Koyu tema'}
             aria-label="Tema değiştir"
           >
-            {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {dark ? (
+              <HugeiconsIcon icon={Sun01Icon} size={16} className="text-amber-400" />
+            ) : (
+              <HugeiconsIcon icon={Moon01Icon} size={16} />
+            )}
           </Button>
           {!isMobile ? (
             <Button
@@ -106,11 +110,11 @@ function SidebarContent({
               title="Menüyü daralt"
               aria-label="Menüyü daralt"
             >
-              <PanelLeftClose className="h-4 w-4" />
+              <HugeiconsIcon icon={SidebarLeft01Icon} size={16} />
             </Button>
           ) : (
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Menüyü kapat">
-              <X className="h-4 w-4" />
+              <HugeiconsIcon icon={Cancel01Icon} size={16} />
             </Button>
           )}
         </div>
@@ -126,7 +130,7 @@ function SidebarContent({
             title="Menüyü genişlet"
             aria-label="Menüyü genişlet"
           >
-            <PanelLeftOpen className="h-4 w-4" />
+            <HugeiconsIcon icon={SidebarLeft01Icon} size={16} />
           </Button>
           <Button
             variant="ghost"
@@ -135,7 +139,11 @@ function SidebarContent({
             title={dark ? 'Açık tema' : 'Koyu tema'}
             aria-label="Tema değiştir"
           >
-            {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {dark ? (
+              <HugeiconsIcon icon={Sun01Icon} size={16} className="text-amber-400" />
+            ) : (
+              <HugeiconsIcon icon={Moon01Icon} size={16} />
+            )}
           </Button>
         </div>
       )}
@@ -160,7 +168,7 @@ function SidebarContent({
           </select>
           <div className="flex gap-1.5 pt-1">
             <Button variant="default" size="sm" onClick={onCreateProject} className="flex-1">
-              <Plus className="h-3.5 w-3.5" />
+              <HugeiconsIcon icon={Add01Icon} size={14} />
               Yeni Proje
             </Button>
             {projectId && (
@@ -171,7 +179,7 @@ function SidebarContent({
                 title="Projeyi sil"
                 className="shrink-0"
               >
-                <Trash2 className="h-3.5 w-3.5 text-zinc-500 hover:text-rose-600" />
+                <HugeiconsIcon icon={Delete01Icon} size={14} className="text-zinc-500 hover:text-rose-600" />
               </Button>
             )}
           </div>
@@ -179,7 +187,7 @@ function SidebarContent({
       ) : (
         <div className="flex flex-col items-center gap-1 border-b border-zinc-100 dark:border-zinc-800 py-2">
           <Button variant="default" size="icon" onClick={onCreateProject} title="Yeni Proje">
-            <Plus className="h-4 w-4" />
+            <HugeiconsIcon icon={Add01Icon} size={16} />
           </Button>
         </div>
       )}
@@ -192,7 +200,6 @@ function SidebarContent({
           </div>
         )}
         {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
           const active = activeTab === item.id;
           return (
             <button
@@ -210,8 +217,10 @@ function SidebarContent({
                   : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-zinc-100'
               }`}
             >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
+              <HugeiconsIcon
+                icon={item.icon}
+                size={16}
+                className={`shrink-0 ${
                   active ? 'text-white dark:text-zinc-900' : 'text-zinc-400'
                 }`}
               />

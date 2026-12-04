@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -314,13 +315,13 @@ export function ProgressMatrix({
                             </td>
                           );
                         })}
-                        <td className="px-3 py-2 text-center font-mono font-semibold text-zinc-800">
+                        <td className="px-3 py-2 text-center font-mono font-semibold text-zinc-800 dark:text-zinc-200">
                           {pct(floorAvg)}
                         </td>
                         <td className="px-3 py-2 text-center">
                           <button
                             onClick={() => startEdit(wi)}
-                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 cursor-pointer"
                           >
                             <Pencil className="h-3 w-3" /> Düzenle
                           </button>
@@ -332,21 +333,21 @@ export function ProgressMatrix({
               )}
             </tbody>
             {sectionItems.length > 0 && (
-              <tfoot className="border-t border-zinc-200 bg-zinc-50 font-semibold text-zinc-800">
+              <tfoot className="border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 font-semibold text-zinc-800 dark:text-zinc-200">
                 <tr>
                   <td className="px-3 py-2.5 text-center">—</td>
-                  <td className="sticky left-0 bg-zinc-50 px-4 py-2.5">
+                  <td className="sticky left-0 bg-zinc-50 dark:bg-zinc-900 px-4 py-2.5">
                     TOPLAM ({sectionItems.length} kalem)
                   </td>
                   <td className="px-3 py-2.5 text-center">—</td>
                   <td className="px-3 py-2.5 text-center font-mono">{fmtWeight(sectionWeightSum)}</td>
                   <td
                     colSpan={selectedBlock.floors.length}
-                    className="px-3 py-2.5 text-right font-normal text-zinc-500"
+                    className="px-3 py-2.5 text-right font-normal text-zinc-500 dark:text-zinc-400"
                   >
                     Seçili Bölüm İlerlemesi:
                   </td>
-                  <td className="px-3 py-2.5 text-center font-mono text-emerald-700">
+                  <td className="px-3 py-2.5 text-center font-mono text-emerald-700 dark:text-emerald-400">
                     {pct(sectionProgress[activeSection])}
                   </td>
                   <td />
@@ -359,10 +360,10 @@ export function ProgressMatrix({
         {/* En Altta Yeni İmalat Kalemi Ekleme Formu */}
         <form
           onSubmit={handleAddSubmit}
-          className="flex flex-wrap items-end gap-3 border-t border-zinc-200 bg-zinc-50/70 p-4"
+          className="flex flex-wrap items-end gap-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 p-4"
         >
           <div className="min-w-[220px] flex-1">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
               Yeni İmalat Kalemi ({SECTION_TABS.find((s) => s.id === activeSection)?.label})
             </label>
             <input
@@ -371,33 +372,33 @@ export function ProgressMatrix({
               value={newItemName}
               onChange={(e) => setNewItemName(e.target.value)}
               placeholder="Örn: Asma tavan imalatı"
-              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
             />
           </div>
           <div className="w-28">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Birim</label>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Birim</label>
             <input
               type="text"
               list="unit-options"
               value={newItemUnit}
               onChange={(e) => setNewItemUnit(e.target.value)}
               placeholder="m²"
-              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
             />
           </div>
           <div className="w-28">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Pursantaj (%)</label>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Pursantaj (%)</label>
             <input
               type="text"
               required
               value={newItemWeight}
               onChange={(e) => setNewItemWeight(e.target.value)}
               placeholder="1.50"
-              className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
             />
           </div>
           <div className="w-52">
-            <label className="mb-1 block text-[11px] font-medium text-zinc-600">Alt Grup (opsiyonel)</label>
+            <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Alt Grup (opsiyonel)</label>
             {customCategoryMode ? (
               <div className="flex gap-1">
                 <input
@@ -405,7 +406,7 @@ export function ProgressMatrix({
                   value={newItemCategory}
                   onChange={(e) => setNewItemCategory(e.target.value)}
                   placeholder="Yeni alt grup..."
-                  className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
                 />
                 <button
                   type="button"
@@ -414,7 +415,7 @@ export function ProgressMatrix({
                     setNewItemCategory('');
                   }}
                   title="Listeye dön"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -430,7 +431,7 @@ export function ProgressMatrix({
                     setNewItemCategory(e.target.value);
                   }
                 }}
-                className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
               >
                 <option value="">Alt Grup Yok</option>
                 {categoryOptions.map((cat) => (
@@ -453,144 +454,169 @@ export function ProgressMatrix({
         </form>
       </Card>
 
-      {/* Sağ Yan Düzenleme Paneli (Sheet) */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px]"
+      {/* Ortada Açılan Animasyonlu Düzenleme Popup Modalı */}
+      <AnimatePresence>
+        {editingItem && (
+          <motion.div
+            key="workitem-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
             onClick={() => setEditingItemId(null)}
-          />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-zinc-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 px-6 py-4">
-              <div>
-                <h2 className="text-sm font-semibold text-zinc-950">İmalat Kalemi Düzenle</h2>
-                <p className="text-xs text-zinc-500">
-                  {SECTION_TABS.find((s) => s.id === (editingItem.section ?? 'ince'))?.label}
-                </p>
-              </div>
-              <button
-                onClick={() => setEditingItemId(null)}
-                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-200"
-                title="Kapat"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="flex-1 space-y-4 overflow-y-auto p-6">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">İş Kalemi Adı</label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                  placeholder="İş kalemi adı"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]"
+          >
+            <motion.div
+              key="workitem-modal-panel"
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Birim</label>
-                  <input
-                    type="text"
-                    list="unit-options"
-                    value={editUnit}
-                    onChange={(e) => setEditUnit(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                    placeholder="m²"
-                  />
+                  <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                    İmalat Kalemi Düzenle
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {SECTION_TABS.find((s) => s.id === (editingItem.section ?? 'ince'))?.label}
+                  </p>
                 </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setEditingItemId(null)}
+                  title="Kapat"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-zinc-700">Pursantaj (%)</label>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    İş Kalemi Adı
+                  </label>
                   <input
                     type="text"
                     required
-                    value={editWeight}
-                    onChange={(e) => setEditWeight(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                    placeholder="0.50"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    placeholder="İş kalemi adı"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">Alt Grup (opsiyonel)</label>
-                {editCustomCategoryMode ? (
-                  <div className="flex gap-1.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                      Birim
+                    </label>
                     <input
                       type="text"
-                      value={editCategory}
-                      onChange={(e) => setEditCategory(e.target.value)}
-                      placeholder="Yeni alt grup adı..."
-                      className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      list="unit-options"
+                      value={editUnit}
+                      onChange={(e) => setEditUnit(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      placeholder="m²"
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditCustomCategoryMode(false);
-                        setEditCategory(editingItem.category ?? '');
-                      }}
-                      title="Listeye dön"
-                      className="rounded-lg border border-zinc-200 bg-white px-2.5 text-zinc-600 hover:bg-zinc-100"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
                   </div>
-                ) : (
-                  <select
-                    value={editCategory}
-                    onChange={(e) => {
-                      if (e.target.value === '__NEW__') {
-                        setEditCustomCategoryMode(true);
-                        setEditCategory('');
-                      } else {
-                        setEditCategory(e.target.value);
-                      }
-                    }}
-                    className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                  >
-                    <option value="">Alt Grup Yok</option>
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                    <option value="__NEW__">+ Yeni Alt Grup Yaz...</option>
-                  </select>
-                )}
-              </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                      Pursantaj (%)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editWeight}
+                      onChange={(e) => setEditWeight(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      placeholder="0.50"
+                    />
+                  </div>
+                </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-zinc-200 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDelete}
-                  disabled={savingItem}
-                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Sil
-                </Button>
-                <div className="flex items-center gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Alt Grup (opsiyonel)
+                  </label>
+                  {editCustomCategoryMode ? (
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={editCategory}
+                        onChange={(e) => setEditCategory(e.target.value)}
+                        placeholder="Yeni alt grup adı..."
+                        className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditCustomCategoryMode(false);
+                          setEditCategory(editingItem.category ?? '');
+                        }}
+                        title="Listeye dön"
+                        className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={editCategory}
+                      onChange={(e) => {
+                        if (e.target.value === '__NEW__') {
+                          setEditCustomCategoryMode(true);
+                          setEditCategory('');
+                        } else {
+                          setEditCategory(e.target.value);
+                        }
+                      }}
+                      className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    >
+                      <option value="">Alt Grup Yok</option>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__NEW__">+ Yeni Alt Grup Yaz...</option>
+                    </select>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-4">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="destructive"
                     size="sm"
-                    onClick={() => setEditingItemId(null)}
+                    onClick={handleDelete}
+                    disabled={savingItem}
                   >
-                    İptal
+                    <Trash2 className="h-3.5 w-3.5" /> Sil
                   </Button>
-                  <Button type="submit" size="sm" disabled={savingItem}>
-                    <Check className="h-3.5 w-3.5" /> Kaydet
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingItemId(null)}
+                    >
+                      İptal
+                    </Button>
+                    <Button type="submit" size="sm" disabled={savingItem}>
+                      <Check className="h-3.5 w-3.5" /> Kaydet
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </form>
-          </aside>
-        </div>
-      )}
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

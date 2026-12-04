@@ -19,6 +19,8 @@ Bu projede yapılacak tüm yeni ekranlar, paneller, kartlar, widget'lar ve anima
   - **Widget Başlığı (`WidgetHeader`):** Renkli dairesel ikon chip'i (`size-7 rounded-full`), başlık ve alt başlık düzeni.
 - **Animasyon Erişilebilirliği:** `useReducedMotion()` her zaman kontrol edilir.
 - **iOS Tarzı Scrollbar & Layout Sabitliği:** `html { scrollbar-gutter: stable; }` kullanılır; scrollbar'lar ince (`6px`), yuvarlatılmış ve yalnızca `:hover` durumunda yarı saydam görünür, yokken layout kaymaz.
+- **İkon Kütüphanesi:** Tüm ikonlar **`@hugeicons/react`** ve **`@hugeicons/core-free-icons`** (Hugeicons) üzerinden kullanılır (`<HugeiconsIcon icon={...} />`).
+- **Rozet (Badge) & Modal Kuralları:** Badge'ler şeffaf değil, **dolu renkli (fill) ve beyaz yazılı (`text-white`)** olur. Düzenleme formları sağ yan panel yerine **ekranın ortasında açılan animasyonlu popup modal** olarak tasarlanır.
 
 ## 3. Yasaklar
 - Referans sistem dışına çıkan rastgele kart stilleri, tutarsız padding veya koyu/açık arka plan çakışmaları kullanılmaz.

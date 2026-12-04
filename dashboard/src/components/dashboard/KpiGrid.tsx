@@ -1,6 +1,12 @@
 'use client';
 
-import { Building2, CheckCircle2, FileSpreadsheet, Layers } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import {
+  Building01Icon,
+  CheckmarkBadge01Icon,
+  File01Icon,
+  Layers01Icon,
+} from '@hugeicons/core-free-icons';
 import { Widget, WidgetHeader } from '@/components/ui/widget';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -23,7 +29,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Widget index={0} label="Genel İlerleme" className="!p-3.5 sm:!p-4">
         <WidgetHeader
-          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+          icon={<HugeiconsIcon icon={CheckmarkBadge01Icon} size={15} />}
           title="Genel İlerleme"
           subtitle="Ağırlıklı ortalama"
           tint="green"
@@ -42,7 +48,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
 
       <Widget index={1} label="Blok ve Alanlar" className="!p-3.5 sm:!p-4">
         <WidgetHeader
-          icon={<Building2 className="h-3.5 w-3.5" />}
+          icon={<HugeiconsIcon icon={Building01Icon} size={15} />}
           title="Blok / Alan"
           subtitle="Aktif şantiye bölümü"
           tint="blue"
@@ -56,7 +62,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
 
       <Widget index={2} label="İmalat Kalemi" className="!p-3.5 sm:!p-4">
         <WidgetHeader
-          icon={<Layers className="h-3.5 w-3.5" />}
+          icon={<HugeiconsIcon icon={Layers01Icon} size={15} />}
           title="İmalat Kalemi"
           subtitle={`${entryCount} ilerleme kaydı`}
           tint="amber"
@@ -70,7 +76,7 @@ export function KpiGrid({ overall, blockCount, workItemCount, entryCount, contra
 
       <Widget index={3} label="Sözleşmeler" className="!p-3.5 sm:!p-4">
         <WidgetHeader
-          icon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+          icon={<HugeiconsIcon icon={File01Icon} size={15} />}
           title="Sözleşmeler"
           subtitle={`${completedContracts} yapılan / ${remainingContracts} kalan`}
           tint="purple"
