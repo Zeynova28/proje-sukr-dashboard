@@ -27,7 +27,7 @@ import {
   type UpdateWorkItemInput,
 } from '@/components/dashboard/ProgressMatrix';
 import { WeeklyComparison } from '@/components/dashboard/WeeklyComparison';
-import { ContractsTable } from '@/components/dashboard/ContractsTable';
+import { ContractsTable, type ContractInput } from '@/components/dashboard/ContractsTable';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
@@ -395,6 +395,45 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
     };
   }, [selectedBlock, getBlockSectionItems]);
 
+  const handleAddContract = async (input: ContractInput) => {
+    if (!projectId) return;
+    const { data, error } = await supabase
+      .from('contracts')
+      .insert({
+        project_id: projectId,
+        contractor_name: input.contractor_name,
+        scope: input.scope,
+        phone: input.phone || null,
+        status: input.status,
+      })
+      .select()
+      .single();
+    if (error) return setStatusMsg(`Hata: ${error.message}`);
+    if (data) setContracts((prev) => [...prev, data as Contract]);
+  };
+
+  const handleUpdateContract = async (id: string, input: ContractInput) => {
+    const { data, error } = await supabase
+      .from('contracts')
+      .update({
+        contractor_name: input.contractor_name,
+        scope: input.scope,
+        phone: input.phone || null,
+        status: input.status,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) return setStatusMsg(`Hata: ${error.message}`);
+    if (data) setContracts((prev) => prev.map((c) => (c.id === id ? (data as Contract) : c)));
+  };
+
+  const handleDeleteContract = async (id: string) => {
+    const { error } = await supabase.from('contracts').delete().eq('id', id);
+    if (error) return setStatusMsg(`Hata: ${error.message}`);
+    setContracts((prev) => prev.filter((c) => c.id !== id));
+  };
+
   const activeProject = projects.find((p) => p.id === projectId);
   const activeNav = NAV_ITEMS.find((n) => n.id === activeTab);
 
@@ -480,7 +519,14 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
 
       {activeTab === 'weekly' && <WeeklyComparison blockStats={blockStats} snapshots={snapshots} />}
 
-      {activeTab === 'contracts' && <ContractsTable contracts={contracts} />}
+      {activeTab === 'contracts' && (
+        <ContractsTable
+          contracts={contracts}
+          onAddContract={handleAddContract}
+          onUpdateContract={handleUpdateContract}
+          onDeleteContract={handleDeleteContract}
+        />
+      )}
     </AppShell>
   );
 }

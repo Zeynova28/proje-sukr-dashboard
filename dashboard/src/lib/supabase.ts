@@ -74,6 +74,7 @@ export interface Contract {
   project_id: string;
   contractor_name: string;
   scope: string;
+  phone: string | null;
   status: 'completed' | 'remaining';
   amount: number | null;
 }
