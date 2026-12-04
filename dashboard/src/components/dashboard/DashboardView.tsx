@@ -445,6 +445,36 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
     setContracts((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const handleSaveBlockNotes = async (bId: string, ongoing: string[], planned: string[]) => {
+    if (!projectId) return;
+    const { error: delErr } = await supabase.from('block_notes').delete().eq('block_id', bId);
+    if (delErr) return setStatusMsg(`Hata: ${delErr.message}`);
+
+    const rows = [
+      ...ongoing.slice(0, 3).map((content) => ({
+        project_id: projectId,
+        block_id: bId,
+        note_type: 'ongoing' as const,
+        content,
+      })),
+      ...planned.slice(0, 2).map((content) => ({
+        project_id: projectId,
+        block_id: bId,
+        note_type: 'planned' as const,
+        content,
+      })),
+    ];
+
+    let inserted: BlockNote[] = [];
+    if (rows.length > 0) {
+      const { data, error: insErr } = await supabase.from('block_notes').insert(rows).select();
+      if (insErr) return setStatusMsg(`Hata: ${insErr.message}`);
+      inserted = (data ?? []) as BlockNote[];
+    }
+
+    setNotes((prev) => [...prev.filter((n) => n.block_id !== bId), ...inserted]);
+  };
+
   const activeProject = projects.find((p) => p.id === projectId);
   const activeNav = NAV_ITEMS.find((n) => n.id === activeTab);
 
@@ -503,7 +533,8 @@ export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
         <BlockOverview
           blockStats={blockStats}
           notes={notes}
-          onSelectBlock={(id) => {
+          onSaveBlockNotes={handleSaveBlockNotes}
+          onGoToMatrix={(id) => {
             selectBlock(id);
             router.push('/matris');
           }}
