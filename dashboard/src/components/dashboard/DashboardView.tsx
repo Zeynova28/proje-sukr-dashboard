@@ -31,6 +31,7 @@ import {
 import { WeeklyComparison } from '@/components/dashboard/WeeklyComparison';
 import { ContractsTable, type ContractInput } from '@/components/dashboard/ContractsTable';
 import { CostBudgetView } from '@/components/dashboard/CostBudgetView';
+import { AgendaView } from '@/components/dashboard/AgendaView';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
@@ -451,6 +452,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         contractor_name: input.contractor_name,
         scope: input.scope,
         phone: input.phone || null,
+        amount: input.amount,
         status: input.status,
       })
       .select()
@@ -466,6 +468,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         contractor_name: input.contractor_name,
         scope: input.scope,
         phone: input.phone || null,
+        amount: input.amount,
         status: input.status,
       })
       .eq('id', id)
@@ -529,6 +532,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
             ? '/haftalik'
             : t === 'cost'
             ? '/maliyet'
+            : t === 'agenda'
+            ? '/ajanda'
             : '/sozlesmeler'
         )
       }
@@ -625,6 +630,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           contracts={contracts}
         />
       )}
+
+      {activeTab === 'agenda' && <AgendaView project={activeProject} />}
     </AppShell>
   );
 }

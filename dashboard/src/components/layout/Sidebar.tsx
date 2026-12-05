@@ -7,6 +7,7 @@ import {
   Add01Icon,
   Building01Icon,
   Calendar01Icon,
+  Calendar03Icon,
   Cancel01Icon,
   Delete01Icon,
   File01Icon,
@@ -23,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Profile, Project } from '@/lib/supabase';
 
-export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts' | 'cost';
+export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts' | 'cost' | 'agenda';
 
 export const NAV_ITEMS: {
   id: DashboardTab;
@@ -35,6 +36,7 @@ export const NAV_ITEMS: {
   { id: 'weekly', label: 'Haftalık Karşılaştırma', icon: Calendar01Icon },
   { id: 'contracts', label: 'Sözleşmeler & Taşeron', icon: File01Icon },
   { id: 'cost', label: 'Maliyet ve Bütçe', icon: Wallet01Icon },
+  { id: 'agenda', label: 'Ajanda', icon: Calendar03Icon },
 ];
 
 interface SidebarProps {

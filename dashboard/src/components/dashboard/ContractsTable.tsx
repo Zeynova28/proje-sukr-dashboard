@@ -12,8 +12,16 @@ export interface ContractInput {
   contractor_name: string;
   scope: string;
   phone: string;
+  amount: number | null;
   status: 'completed' | 'remaining';
 }
+
+const fmtCurrency = (val: number) =>
+  new Intl.NumberFormat('tr-TR', {
+    style: 'currency',
+    currency: 'TRY',
+    maximumFractionDigits: 2,
+  }).format(val);
 
 interface ContractsTableProps {
   contracts: Contract[];
@@ -36,6 +44,7 @@ export function ContractsTable({
   const [contractorName, setContractorName] = useState('');
   const [scope, setScope] = useState('');
   const [phone, setPhone] = useState('');
+  const [amount, setAmount] = useState('');
   const [status, setStatus] = useState<'completed' | 'remaining'>('remaining');
 
   const openEdit = (c: Contract) => {
@@ -43,6 +52,11 @@ export function ContractsTable({
     setContractorName(c.contractor_name === 'Belirlenmedi' ? '' : c.contractor_name);
     setScope(c.scope);
     setPhone(c.phone ?? '');
+    setAmount(
+      c.amount !== null && c.amount !== undefined && Number.isFinite(Number(c.amount))
+        ? String(c.amount)
+        : ''
+    );
     setStatus(c.status);
     setModalOpen(true);
   };
@@ -52,6 +66,7 @@ export function ContractsTable({
     setContractorName('');
     setScope('');
     setPhone('');
+    setAmount('');
     setStatus('completed');
     setModalOpen(true);
   };
@@ -61,10 +76,16 @@ export function ContractsTable({
     if (!scope.trim()) return;
     setSaving(true);
     try {
+      const normalized = amount.trim().replace(/\s+/g, '').replace(',', '.');
+      const parsed = normalized === '' ? null : Number(normalized);
+      const validAmount =
+        parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+
       const payload: ContractInput = {
         contractor_name: contractorName.trim() || 'Belirlenmedi',
         scope: scope.trim(),
         phone: phone.trim(),
+        amount: validAmount,
         status,
       };
       if (editing) {
@@ -140,13 +161,14 @@ export function ContractsTable({
                 <th className="px-4 py-2.5">Taşeron</th>
                 <th className="px-4 py-2.5">Sözleşme Kapsamı</th>
                 <th className="px-4 py-2.5">İrtibat Numarası</th>
+                <th className="px-4 py-2.5 text-right">Sözleşme Bedeli</th>
                 <th className="px-4 py-2.5 text-right sm:text-left">Durum</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={5} className="px-4 py-10 text-center text-zinc-500 dark:text-zinc-400">
                     <ClipboardList className="mr-1.5 inline h-4 w-4 text-zinc-400" />
                     Kayıtlı sözleşme bulunmuyor.
                   </td>
@@ -167,6 +189,15 @@ export function ContractsTable({
                           <Phone className="h-3 w-3 text-zinc-400" />
                           {c.phone}
                         </a>
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-600">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono text-zinc-800 dark:text-zinc-200">
+                      {c.amount !== null &&
+                      c.amount !== undefined &&
+                      Number.isFinite(Number(c.amount)) ? (
+                        fmtCurrency(Number(c.amount))
                       ) : (
                         <span className="text-zinc-400 dark:text-zinc-600">—</span>
                       )}
@@ -275,6 +306,21 @@ export function ContractsTable({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="0532 000 00 00"
+                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                    Sözleşme Bedeli (₺)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="Örn: 1500000"
                     className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
                   />
                 </div>
