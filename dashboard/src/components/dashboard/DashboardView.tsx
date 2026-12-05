@@ -30,6 +30,7 @@ import {
 } from '@/components/dashboard/ProgressMatrix';
 import { WeeklyComparison } from '@/components/dashboard/WeeklyComparison';
 import { ContractsTable, type ContractInput } from '@/components/dashboard/ContractsTable';
+import { CostBudgetView } from '@/components/dashboard/CostBudgetView';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
@@ -109,9 +110,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         fetchAll<BlockNote>('block_notes', pid, 'created_at'),
         fetchAll<WeeklySnapshot>('weekly_snapshots', pid, 'snapshot_date'),
       ]);
-      const added = await ensureStandardWorkItems(supabase, pid, w);
       setBlocks(b);
-      setWorkItems(added.length ? [...w, ...added] : w);
+      setWorkItems(w);
       setEntries(e);
       setContracts(c);
       setNotes(n);
@@ -120,6 +120,13 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       const savedBlock = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_BLOCK_KEY) : null;
       const nextBlockId = savedBlock && b.some((x) => x.id === savedBlock) ? savedBlock : b[0]?.id ?? null;
       setBlockId(nextBlockId);
+
+      try {
+        const added = await ensureStandardWorkItems(supabase, pid, w);
+        if (added.length) setWorkItems([...w, ...added]);
+      } catch (tplErr) {
+        console.warn('Standart imalat kalemleri senkronize edilemedi:', tplErr);
+      }
     } catch (err) {
       setStatusMsg(`Hata: ${(err as Error).message}`);
     } finally {
@@ -130,7 +137,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
   useEffect(() => {
     const savedSec = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_SECTION_KEY) : null;
     const id = setTimeout(() => {
-      if (savedSec === 'kaba' || savedSec === 'ince' || savedSec === 'mekanik' || savedSec === 'elektrik') {
+      if (savedSec === 'hafriyat' || savedSec === 'kaba' || savedSec === 'ince' || savedSec === 'mekanik' || savedSec === 'elektrik') {
         setActiveSection(savedSec);
       }
       void fetchProjects();
@@ -369,20 +376,28 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
 
   const blockStats = useMemo(() => {
     const SECTION_WEIGHTS: Record<WorkSection, number> = {
-      kaba: 0.3,
+      hafriyat: 0.15,
+      kaba: 0.25,
       ince: 0.35,
-      mekanik: 0.2,
-      elektrik: 0.15,
+      mekanik: 0.15,
+      elektrik: 0.1,
     };
     return blocks.map((b) => {
-      const sectionProgress: Record<WorkSection, number> = { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
+      const sectionProgress: Record<WorkSection, number> = { 
+        hafriyat: 0, 
+        kaba: 0, 
+        ince: 0, 
+        mekanik: 0, 
+        elektrik: 0 
+      };
       let total = 0;
-      (['kaba', 'ince', 'mekanik', 'elektrik'] as const).forEach((sec) => {
+      (['hafriyat', 'kaba', 'ince', 'mekanik', 'elektrik'] as const).forEach((sec) => {
         const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec));
         sectionProgress[sec] = res.progress;
         total += res.total;
       });
       const progress =
+        sectionProgress.hafriyat * SECTION_WEIGHTS.hafriyat +
         sectionProgress.kaba * SECTION_WEIGHTS.kaba +
         sectionProgress.ince * SECTION_WEIGHTS.ince +
         sectionProgress.mekanik * SECTION_WEIGHTS.mekanik +
@@ -417,8 +432,9 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
   }, [selectedBlock, activeSection, getBlockSectionItems]);
 
   const sectionCounts = useMemo<Record<WorkSection, number>>(() => {
-    if (!selectedBlock) return { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
+    if (!selectedBlock) return { hafriyat: 0, kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
     return {
+      hafriyat: getBlockSectionItems(selectedBlock.id, 'hafriyat').length,
       kaba: getBlockSectionItems(selectedBlock.id, 'kaba').length,
       ince: getBlockSectionItems(selectedBlock.id, 'ince').length,
       mekanik: getBlockSectionItems(selectedBlock.id, 'mekanik').length,
@@ -511,8 +527,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
             ? '/matris'
             : t === 'weekly'
             ? '/haftalik'
-            : t === 'admin'
-            ? '/admin'
+            : t === 'cost'
+            ? '/maliyet'
             : '/sozlesmeler'
         )
       }
@@ -575,7 +591,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           blockId={blockId}
           blockProgress={selectedBlockStats?.progress ?? 0}
           sectionProgress={
-            selectedBlockStats?.sectionProgress ?? { kaba: 0, ince: 0, mekanik: 0, elektrik: 0 }
+            selectedBlockStats?.sectionProgress ?? { hafriyat: 0, kaba: 0, ince: 0, mekanik: 0, elektrik: 0 }
           }
           sectionCounts={sectionCounts}
           activeSection={activeSection}
@@ -599,6 +615,14 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           onAddContract={handleAddContract}
           onUpdateContract={handleUpdateContract}
           onDeleteContract={handleDeleteContract}
+        />
+      )}
+
+      {activeTab === 'cost' && (
+        <CostBudgetView
+          project={activeProject}
+          blocks={blocks}
+          contracts={contracts}
         />
       )}
     </AppShell>

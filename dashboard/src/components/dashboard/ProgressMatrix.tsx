@@ -109,13 +109,10 @@ export function ProgressMatrix({
     [sectionItems, selectedBlock, entryIndex]
   );
 
-  if (!selectedBlock) {
-    return (
-      <Card className="p-8 text-center text-sm text-zinc-500">
-        Görüntülenecek blok bulunamadı.
-      </Card>
-    );
-  }
+  // Hafriyat için tek kat (floor) göstereceğiz
+  const displayFloors = activeSection === 'hafriyat' 
+    ? ['TÜM KATLAR'] 
+    : selectedBlock?.floors || [];
 
   const startEdit = (wi: WorkItem) => {
     setEditingItemId(wi.id);
@@ -196,7 +193,7 @@ export function ProgressMatrix({
           <span className="text-xs text-zinc-500 dark:text-zinc-400">Yapılan işleri kutucuk ile işaretleyin</span>
         </div>
 
-        {/* 4 Kısım (Bölüm) Seçici */}
+        {/* 5 Kısım (Bölüm) Seçici */}
         <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3">
           {SECTION_TABS.map((sec) => {
             const isActive = activeSection === sec.id;
@@ -241,7 +238,7 @@ export function ProgressMatrix({
                   İmalat Kalemi
                 </th>
                 <th className="min-w-[88px] px-3 py-2.5 text-center">Pursantaj</th>
-                {selectedBlock.floors.map((fl) => (
+                {displayFloors.map((fl) => (
                   <th key={fl} className="min-w-[90px] px-3 py-2.5 text-center">
                     {fl}
                   </th>
@@ -253,7 +250,7 @@ export function ProgressMatrix({
               {sectionItems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={selectedBlock.floors.length + 4}
+                    colSpan={displayFloors.length + 4}
                     className="px-4 py-8 text-center text-zinc-400"
                   >
                     Bu bölümde henüz imalat kalemi yok. Aşağıdan yeni kalem ekleyebilirsiniz.
@@ -263,16 +260,19 @@ export function ProgressMatrix({
                 sectionItems.map((wi, i) => {
                   const showCat = wi.category && wi.category !== sectionItems[i - 1]?.category;
                   const weight = Number(
-                    (selectedBlock.floors.length
+                    (selectedBlock?.floors?.length
                       ? entryIndex.get(`${selectedBlock.id}|${wi.id}|${selectedBlock.floors[0]}`)?.weight
                       : undefined) ?? wi.weight
                   );
-                  const floorAvg = selectedBlock.floors.length
-                    ? selectedBlock.floors.reduce(
-                        (sum, fl) =>
-                          sum + Number(entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`)?.completion_rate ?? 0),
+                  const floorAvg = displayFloors.length && selectedBlock
+                    ? displayFloors.reduce(
+                        (sum, fl) => {
+                          // Hafriyat için her zaman ilk katı kullan
+                          const actualFloor = activeSection === 'hafriyat' ? selectedBlock.floors[0] || 'TÜM KATLAR' : fl;
+                          return sum + Number(entryIndex.get(`${selectedBlock.id}|${wi.id}|${actualFloor}`)?.completion_rate ?? 0);
+                        },
                         0
-                      ) / selectedBlock.floors.length
+                      ) / displayFloors.length
                     : 0;
                   const isEditing = editingItemId === wi.id;
 
@@ -281,7 +281,7 @@ export function ProgressMatrix({
                       {showCat && (
                         <tr className="bg-zinc-50/80 dark:bg-zinc-800/50">
                           <td
-                            colSpan={selectedBlock.floors.length + 4}
+                            colSpan={displayFloors.length + 4}
                             className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400"
                           >
                             {wi.category}
@@ -301,8 +301,10 @@ export function ProgressMatrix({
                           </button>
                         </td>
                         <td className="px-3 py-2 text-center font-mono text-zinc-700 dark:text-zinc-300">{fmtWeight(weight)}</td>
-                        {selectedBlock.floors.map((fl) => {
-                          const entry = entryIndex.get(`${selectedBlock.id}|${wi.id}|${fl}`);
+                        {displayFloors.map((fl) => {
+                          // Hafriyat için her zaman ilk katı kullan
+                          const actualFloor = activeSection === 'hafriyat' && selectedBlock ? selectedBlock.floors[0] || 'TÜM KATLAR' : fl;
+                          const entry = selectedBlock ? entryIndex.get(`${selectedBlock.id}|${wi.id}|${actualFloor}`) : undefined;
                           const isDone = Number(entry?.completion_rate ?? 0) >= 1;
 
                           return (
@@ -311,7 +313,16 @@ export function ProgressMatrix({
                                 <input
                                   type="checkbox"
                                   checked={isDone}
-                                  onChange={() => onToggleCell(entry, selectedBlock.id, wi.id, fl)}
+                                  onChange={() => {
+                                    // Hafriyat için tüm katları aynı anda güncelle
+                                    if (activeSection === 'hafriyat' && selectedBlock) {
+                                      // Tüm katlar için aynı entry'yi güncelle
+                                      const actualFloor = selectedBlock.floors[0] || 'TÜM KATLAR';
+                                      onToggleCell(entry, selectedBlock.id, wi.id, actualFloor);
+                                    } else if (selectedBlock) {
+                                      onToggleCell(entry, selectedBlock.id, wi.id, fl);
+                                    }
+                                  }}
                                   aria-label={`${wi.name} - ${fl}`}
                                   className="h-4 w-4 rounded border-zinc-300 accent-emerald-600 cursor-pointer"
                                 />
@@ -337,10 +348,10 @@ export function ProgressMatrix({
                   </td>
                   <td className="px-3 py-2.5 text-center font-mono">{fmtWeight(sectionWeightSum)}</td>
                   <td
-                    colSpan={selectedBlock.floors.length}
+                    colSpan={displayFloors.length}
                     className="px-3 py-2.5 text-right font-semibold uppercase text-zinc-600 dark:text-zinc-300"
                   >
-                    {selectedBlock.name} -{' '}
+                    {selectedBlock ? `${selectedBlock.name} - ` : ''}{' '}
                     {(SECTION_TABS.find((s) => s.id === activeSection)?.label ?? '').toLocaleUpperCase('tr-TR')}{' '}
                     İLERLEMESİ:
                   </td>

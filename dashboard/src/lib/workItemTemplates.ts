@@ -9,7 +9,8 @@ export interface WorkItemTemplate {
 }
 
 export const SECTION_TABS: { id: WorkSection; label: string; shortLabel: string }[] = [
-  { id: 'kaba', label: 'Hafriyat & Kaba İnşaat', shortLabel: 'Kaba İnşaat' },
+  { id: 'hafriyat', label: 'Hafriyat', shortLabel: 'Hafriyat' },
+  { id: 'kaba', label: 'Kaba İnşaat', shortLabel: 'Kaba İnşaat' },
   { id: 'ince', label: 'İnce İnşaat', shortLabel: 'İnce İnşaat' },
   { id: 'mekanik', label: 'Mekanik', shortLabel: 'Mekanik' },
   { id: 'elektrik', label: 'Elektrik', shortLabel: 'Elektrik' },
@@ -17,13 +18,16 @@ export const SECTION_TABS: { id: WorkSection; label: string; shortLabel: string 
 
 export const UNIT_OPTIONS = ['Götürü', 'm²', 'm³', 'ton', 'mt', 'Adet', 'Takım'];
 
-export const KABA_ITEMS: WorkItemTemplate[] = [
+export const HAFRIYAT_ITEMS: WorkItemTemplate[] = [
   { code: '1', name: 'Şantiye kurulumu ve mobilizasyon', unit: 'Götürü', weight: 0.5 },
   { code: '2', name: 'Aplikasyon ve kot belirleme', unit: 'Götürü', weight: 0.3 },
   { code: '3', name: 'Bitkisel toprağın sıyrılması', unit: 'm²', weight: 0.3 },
   { code: '4', name: 'Temel kazısı', unit: 'm³', weight: 3.0 },
   { code: '5', name: 'Hafriyat nakliyesi ve dökümü', unit: 'm³', weight: 1.5 },
   { code: '6', name: 'Kazı tabanı tesviyesi', unit: 'm²', weight: 0.3 },
+];
+
+export const KABA_ITEMS: WorkItemTemplate[] = [
   { code: '7', name: 'Zemin sıkıştırma', unit: 'm²', weight: 0.4 },
   { code: '8', name: 'Zemin iyileştirme (varsa)', unit: 'm³', weight: 0.5 },
   { code: '9', name: 'Temel altı dolgu ve stabilize serilmesi', unit: 'm³', weight: 0.5 },
@@ -203,6 +207,7 @@ export const ELEKTRIK_ITEMS: WorkItemTemplate[] = [
 ];
 
 export const STANDARD_SECTION_ITEMS: Record<Exclude<WorkSection, 'ince'>, WorkItemTemplate[]> = {
+  hafriyat: HAFRIYAT_ITEMS,
   kaba: KABA_ITEMS,
   mekanik: MEKANIK_ITEMS,
   elektrik: ELEKTRIK_ITEMS,
@@ -221,7 +226,7 @@ export async function ensureStandardWorkItems(
   const rowsToInsert: Omit<WorkItem, 'id'>[] = [];
   let baseOrder = existing.reduce((m, w) => Math.max(m, w.sort_order ?? 0), 0) + 1;
 
-  (['kaba', 'mekanik', 'elektrik'] as const).forEach((sec) => {
+  (['hafriyat', 'kaba', 'mekanik', 'elektrik'] as const).forEach((sec) => {
     if (existingSections.has(sec)) return;
     STANDARD_SECTION_ITEMS[sec].forEach((tpl) => {
       rowsToInsert.push({

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
@@ -16,12 +17,13 @@ import {
   ShieldUserIcon,
   SidebarLeft01Icon,
   Sun01Icon,
+  Wallet01Icon,
 } from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { Profile, Project } from '@/lib/supabase';
 
-export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts' | 'admin';
+export type DashboardTab = 'overview' | 'matrix' | 'weekly' | 'contracts' | 'cost';
 
 export const NAV_ITEMS: {
   id: DashboardTab;
@@ -32,6 +34,7 @@ export const NAV_ITEMS: {
   { id: 'matrix', label: 'Blok × Kat Matrisi', icon: Layers01Icon },
   { id: 'weekly', label: 'Haftalık Karşılaştırma', icon: Calendar01Icon },
   { id: 'contracts', label: 'Sözleşmeler & Taşeron', icon: File01Icon },
+  { id: 'cost', label: 'Maliyet ve Bütçe', icon: Wallet01Icon },
 ];
 
 interface SidebarProps {
@@ -240,23 +243,19 @@ function SidebarContent({
       {/* Alt Kısım: Admin Paneli, Kullanıcı Bilgisi & Çıkış */}
       <div className="border-t border-zinc-100 dark:border-zinc-800 p-3 space-y-2">
         {profile?.role === 'admin' && (
-          <button
+          <Link
+            href="/admin"
             title={compact ? 'Admin Paneli' : undefined}
             onClick={() => {
-              onSelectTab('admin');
               if (isMobile) onClose();
             }}
-            className={`flex w-full items-center rounded-xl py-2 text-xs font-medium transition-all cursor-pointer ${
+            className={`flex w-full items-center rounded-xl py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all ${
               compact ? 'justify-center px-2' : 'gap-2.5 px-3 text-left'
-            } ${
-              activeTab === 'admin'
-                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
             }`}
           >
             <HugeiconsIcon icon={ShieldUserIcon} size={16} className="shrink-0" />
             {!compact && <span>Admin Paneli</span>}
-          </button>
+          </Link>
         )}
 
         {!compact && profile && (
