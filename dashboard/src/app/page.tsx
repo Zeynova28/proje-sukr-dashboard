@@ -132,7 +132,7 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-2">
             {loggedIn ? (
-              <Link href="/panel">
+              <Link href="/overview">
                 <Button variant="default" size="sm">
                   Panele Git
                   <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
@@ -173,7 +173,7 @@ export default function LandingPage() {
               sözleşmeleri ve haftalık karşılaştırmalar tek panelde.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href={loggedIn ? '/panel' : '/giris?mode=register'}>
+              <Link href={loggedIn ? '/overview' : '/giris?mode=register'}>
                 <Button variant="default" size="md">
                   {loggedIn ? 'Dashboard’a Geç' : 'Hemen Başla'}
                   <HugeiconsIcon icon={ArrowRight01Icon} size={15} />

@@ -110,7 +110,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href="/panel">
+            <Link href="/overview">
               <Button variant="outline" size="sm">
                 <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
                 Şantiye Paneline Dön

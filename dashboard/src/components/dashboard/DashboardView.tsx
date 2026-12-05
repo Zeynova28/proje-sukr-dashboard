@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Plus, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   supabase,
   fetchAll,
@@ -16,7 +17,7 @@ import {
   WeeklySnapshot,
 } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
-import { ensureStandardWorkItems, SECTION_TABS } from '@/lib/workItemTemplates';
+import { ensureStandardWorkItems } from '@/lib/workItemTemplates';
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { PlanGuard } from '@/components/auth/PlanGuard';
@@ -60,6 +61,11 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
   const [activeSection, setActiveSection] = useState<WorkSection>('kaba');
   const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [headerSearch, setHeaderSearch] = useState('');
+  const [addItemModalOpen, setAddItemModalOpen] = useState(false);
+  const [addContractModalOpen, setAddContractModalOpen] = useState(false);
+  const [addProcurementModalOpen, setAddProcurementModalOpen] = useState(false);
+  const [addAgendaModalOpen, setAddAgendaModalOpen] = useState(false);
 
   const selectProject = useCallback((id: string | null) => {
     setProjectId(id);
@@ -414,17 +420,6 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       : 0;
   }, [blockStats]);
 
-  const activeSectionOverall = useMemo(() => {
-    let done = 0;
-    let total = 0;
-    blocks.forEach((b) => {
-      const res = calcSectionProgress(b, getBlockSectionItems(b.id, activeSection));
-      done += res.done;
-      total += res.total;
-    });
-    return total ? done / total : 0;
-  }, [blocks, activeSection, calcSectionProgress, getBlockSectionItems]);
-
   const selectedBlock = blocks.find((b) => b.id === blockId);
   const selectedBlockStats = blockStats.find((b) => b.id === blockId);
 
@@ -521,7 +516,11 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
   return (
     <AppShell
       title={activeNav?.label ?? 'Şantiye Paneli'}
-      subtitle={activeProject?.name ?? 'Proje seçin'}
+      subtitle={
+        activeTab === 'procurement'
+          ? `${activeProject?.name ?? 'Proje seçin'} · Saha ve teknik ofis satın alma talepleri`
+          : activeProject?.name ?? 'Proje seçin'
+      }
       activeTab={activeTab}
       onSelectTab={(t) =>
         router.push(
@@ -550,6 +549,65 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         await supabase.auth.signOut();
         router.replace('/giris');
       }}
+      headerAction={
+        <div className="flex items-center gap-2">
+          {(activeTab === 'overview' ||
+            activeTab === 'matrix' ||
+            activeTab === 'contracts' ||
+            activeTab === 'procurement' ||
+            activeTab === 'agenda') && (
+            <div className="relative hidden sm:block">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+              <input
+                type="text"
+                value={headerSearch}
+                onChange={(e) => setHeaderSearch(e.target.value)}
+                placeholder={
+                  activeTab === 'overview'
+                    ? 'Blok ara...'
+                    : activeTab === 'matrix'
+                    ? 'İmalat kalemi ara...'
+                    : activeTab === 'contracts'
+                    ? 'Taşeron, kapsam ara...'
+                    : activeTab === 'procurement'
+                    ? 'Talep no, başlık, kalem ara...'
+                    : 'Günlük iş, malzeme ara...'
+                }
+                className="h-8 w-48 lg:w-56 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              />
+            </div>
+          )}
+
+          {activeTab === 'matrix' && (
+            <Button variant="default" size="sm" onClick={() => setAddItemModalOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              İmalat Kalemi Ekle
+            </Button>
+          )}
+          {activeTab === 'contracts' && (
+            <Button variant="default" size="sm" onClick={() => setAddContractModalOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Sözleşme Ekle
+            </Button>
+          )}
+          {activeTab === 'procurement' && (
+            <Button
+              size="sm"
+              onClick={() => setAddProcurementModalOpen(true)}
+              className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Yeni Talep
+            </Button>
+          )}
+          {activeTab === 'agenda' && (
+            <Button variant="default" size="sm" onClick={() => setAddAgendaModalOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Günlük Ekle
+            </Button>
+          )}
+        </div>
+      }
     >
       {statusMsg && (
         <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 shadow-xs">
@@ -567,22 +625,26 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         </div>
       )}
 
-      <KpiGrid
-        overall={activeTab === 'matrix' ? activeSectionOverall : overall}
-        overallSubtitle={
-          activeTab === 'matrix'
-            ? `${SECTION_TABS.find((s) => s.id === activeSection)?.label ?? ''} (Tüm Bloklar)`
-            : 'Ağırlıklı ortalama'
-        }
-        blockCount={blocks.length}
-        workItemCount={workItems.length}
-        entryCount={entries.length}
-        contracts={contracts}
-      />
+      {activeTab === 'overview' && (
+        <KpiGrid
+          overall={overall}
+          overallSubtitle="Ağırlıklı ortalama"
+          blockCount={blocks.length}
+          workItemCount={workItems.length}
+          entryCount={entries.length}
+          contracts={contracts}
+        />
+      )}
 
       {activeTab === 'overview' && (
         <BlockOverview
-          blockStats={blockStats}
+          blockStats={
+            headerSearch.trim()
+              ? blockStats.filter((b) =>
+                  b.name.toLowerCase().includes(headerSearch.trim().toLowerCase())
+                )
+              : blockStats
+          }
           notes={notes}
           onSaveBlockNotes={handleSaveBlockNotes}
           onGoToMatrix={(id) => {
@@ -612,6 +674,9 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           onAddWorkItem={handleAddWorkItem}
           onUpdateWorkItem={handleUpdateWorkItem}
           onDeleteWorkItem={handleDeleteWorkItem}
+          searchQuery={headerSearch}
+          addModalOpen={addItemModalOpen}
+          onCloseAddModal={() => setAddItemModalOpen(false)}
         />
       )}
 
@@ -620,6 +685,9 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       {activeTab === 'contracts' && (
         <ContractsTable
           contracts={contracts}
+          searchQuery={headerSearch}
+          addModalOpen={addContractModalOpen}
+          onCloseAddModal={() => setAddContractModalOpen(false)}
           onAddContract={handleAddContract}
           onUpdateContract={handleUpdateContract}
           onDeleteContract={handleDeleteContract}
@@ -635,10 +703,23 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       )}
 
       {activeTab === 'procurement' && (
-        <ProcurementView project={activeProject} blocks={blocks} />
+        <ProcurementView
+          project={activeProject}
+          blocks={blocks}
+          searchQuery={headerSearch}
+          addModalOpen={addProcurementModalOpen}
+          onCloseAddModal={() => setAddProcurementModalOpen(false)}
+        />
       )}
 
-      {activeTab === 'agenda' && <AgendaView project={activeProject} />}
+      {activeTab === 'agenda' && (
+        <AgendaView
+          project={activeProject}
+          searchQuery={headerSearch}
+          addModalOpen={addAgendaModalOpen}
+          onCloseAddModal={() => setAddAgendaModalOpen(false)}
+        />
+      )}
     </AppShell>
   );
 }

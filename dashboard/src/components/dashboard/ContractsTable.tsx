@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCircle2, ClipboardList, Clock, Phone, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Clock, Phone, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,9 @@ const fmtCurrency = (val: number) =>
 
 interface ContractsTableProps {
   contracts: Contract[];
+  searchQuery?: string;
+  addModalOpen?: boolean;
+  onCloseAddModal?: () => void;
   onAddContract: (input: ContractInput) => Promise<void>;
   onUpdateContract: (id: string, input: ContractInput) => Promise<void>;
   onDeleteContract: (id: string) => Promise<void>;
@@ -32,6 +35,9 @@ interface ContractsTableProps {
 
 export function ContractsTable({
   contracts,
+  searchQuery = '',
+  addModalOpen = false,
+  onCloseAddModal,
   onAddContract,
   onUpdateContract,
   onDeleteContract,
@@ -61,15 +67,20 @@ export function ContractsTable({
     setModalOpen(true);
   };
 
-  const openNew = () => {
-    setEditing(null);
-    setContractorName('');
-    setScope('');
-    setPhone('');
-    setAmount('');
-    setStatus('completed');
-    setModalOpen(true);
-  };
+  useEffect(() => {
+    if (!addModalOpen) return;
+    const id = setTimeout(() => {
+      setEditing(null);
+      setContractorName('');
+      setScope('');
+      setPhone('');
+      setAmount('');
+      setStatus('completed');
+      setModalOpen(true);
+      onCloseAddModal?.();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [addModalOpen, onCloseAddModal]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,14 +122,23 @@ export function ContractsTable({
     }
   };
 
-  const filtered = contracts.filter((c) => (filter === 'all' ? true : c.status === filter));
+  const q = searchQuery.trim().toLowerCase();
+  const filtered = contracts.filter((c) => {
+    if (filter !== 'all' && c.status !== filter) return false;
+    if (!q) return true;
+    return (
+      c.contractor_name.toLowerCase().includes(q) ||
+      c.scope.toLowerCase().includes(q) ||
+      (c.phone ?? '').toLowerCase().includes(q)
+    );
+  });
   const completedCount = contracts.filter((c) => c.status === 'completed').length;
   const remainingCount = contracts.filter((c) => c.status === 'remaining').length;
 
   return (
     <>
       <Card className="overflow-hidden">
-        {/* Üst Filtre ve Yeni Sözleşme Çubuğu */}
+        {/* Üst Filtre Çubuğu */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 py-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -142,15 +162,9 @@ export function ContractsTable({
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden text-[11px] text-zinc-500 dark:text-zinc-400 sm:inline">
-              Düzenlemek için durum butonuna tıklayın
-            </span>
-            <Button variant="default" size="sm" onClick={openNew}>
-              <Plus className="h-3.5 w-3.5" />
-              Sözleşme Ekle
-            </Button>
-          </div>
+          <span className="hidden text-[11px] text-zinc-500 dark:text-zinc-400 sm:inline">
+            Düzenlemek için durum butonuna tıklayın
+          </span>
         </div>
 
         {/* Sözleşmeler Tablosu */}

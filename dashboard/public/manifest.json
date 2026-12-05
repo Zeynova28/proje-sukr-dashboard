@@ -1,0 +1,21 @@
+{
+  "name": "Şantiye Yönetim Sistemi",
+  "short_name": "Şantiye",
+  "description": "Şantiye ilerleme, matris, maliyet ve satın alma takip platformu",
+  "start_url": "/overview",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#18181b",
+  "lang": "tr",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/globe.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

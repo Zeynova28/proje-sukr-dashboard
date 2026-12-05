@@ -120,7 +120,7 @@ export function PlanGuard({
             Bu sayfayı görüntülemek için <strong>Admin</strong> yetkisine sahip olmanız gerekir.
           </p>
           <div className="mt-5 flex gap-2">
-            <Link href="/panel" className="flex-1">
+            <Link href="/overview" className="flex-1">
               <Button variant="default" size="sm" className="w-full">
                 Panele Dön
               </Button>

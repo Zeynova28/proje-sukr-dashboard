@@ -30,7 +30,7 @@ function AuthForm() {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.replace('/panel');
+        router.replace('/overview');
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -40,7 +40,7 @@ function AuthForm() {
         if (error) throw error;
 
         if (data.session) {
-          router.replace('/panel');
+          router.replace('/overview');
         } else {
           setMessage({
             type: 'ok',

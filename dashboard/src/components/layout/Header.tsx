@@ -1,6 +1,7 @@
 'use client';
 
-import { Menu, Moon, Plus, Sun } from 'lucide-react';
+import { type ReactNode } from 'react';
+import { Menu, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface HeaderProps {
@@ -9,7 +10,7 @@ interface HeaderProps {
   dark: boolean;
   onToggleDark: () => void;
   onOpenSidebar: () => void;
-  onCreateProject: () => void;
+  headerAction?: ReactNode;
 }
 
 export function Header({
@@ -18,7 +19,7 @@ export function Header({
   dark,
   onToggleDark,
   onOpenSidebar,
-  onCreateProject,
+  headerAction,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 px-4 backdrop-blur sm:px-6">
@@ -52,10 +53,7 @@ export function Header({
         >
           {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
         </Button>
-        <Button variant="default" size="sm" onClick={onCreateProject} className="hidden sm:inline-flex">
-          <Plus className="h-3.5 w-3.5" />
-          Yeni Proje
-        </Button>
+        {headerAction}
       </div>
     </header>
   );

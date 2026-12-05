@@ -16,8 +16,6 @@ import {
   Hourglass,
   Plus,
   RotateCcw,
-  Search,
-  ShoppingCart,
   Trash2,
   Truck,
   X,
@@ -86,6 +84,8 @@ const STEPS = [
   { step: 5, label: 'Tamamlandı' },
 ];
 
+const PROCUREMENT_UNITS = ['Adet', 'm³', 'm²', 'mtül', 'metre', 'ton', 'kg', 'Takım', 'Götürü'];
+
 const fmtTRY = (v: number) =>
   new Intl.NumberFormat('tr-TR', {
     style: 'currency',
@@ -106,9 +106,15 @@ function calcRequestTotal(req: PurchaseRequest): number {
 export function ProcurementView({
   project,
   blocks,
+  searchQuery = '',
+  addModalOpen = false,
+  onCloseAddModal,
 }: {
   project: Project | undefined;
   blocks: Block[];
+  searchQuery?: string;
+  addModalOpen?: boolean;
+  onCloseAddModal?: () => void;
 }) {
   const storageKey = project
     ? `proje_sukr_procurement_${project.id}`
@@ -116,7 +122,6 @@ export function ProcurementView({
 
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | ProcurementStatus>('all');
-  const [search, setSearch] = useState('');
   const [costCenterFilter, setCostCenterFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -187,7 +192,7 @@ export function ProcurementView({
   );
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     return requests.filter((r) => {
       if (activeTab !== 'all' && r.status !== activeTab) return false;
       if (costCenterFilter !== 'all' && r.costCenter !== costCenterFilter) return false;
@@ -199,7 +204,7 @@ export function ProcurementView({
         r.items.some((it) => it.name.toLowerCase().includes(q))
       );
     });
-  }, [requests, activeTab, costCenterFilter, search]);
+  }, [requests, activeTab, costCenterFilter, searchQuery]);
 
   const filteredTotal = useMemo(
     () => filtered.reduce((s, r) => s + calcRequestTotal(r), 0),
@@ -211,17 +216,22 @@ export function ProcurementView({
     [requests, selectedId, filtered]
   );
 
-  const openNew = () => {
-    setEditing(null);
-    setTitle('');
-    setRequester('');
-    setUrgent(false);
-    setCostCenter(costCenterOptions[0] ?? 'Proje Geneli');
-    setStatus('pending');
-    setNotes('');
-    setItems([{ id: crypto.randomUUID(), name: '', quantity: 1, unit: 'Adet', unitPrice: 0 }]);
-    setModalOpen(true);
-  };
+  useEffect(() => {
+    if (!addModalOpen) return;
+    const id = setTimeout(() => {
+      setEditing(null);
+      setTitle('');
+      setRequester('');
+      setUrgent(false);
+      setCostCenter(costCenterOptions[0] ?? 'Proje Geneli');
+      setStatus('pending');
+      setNotes('');
+      setItems([{ id: crypto.randomUUID(), name: '', quantity: 1, unit: 'Adet', unitPrice: 0 }]);
+      setModalOpen(true);
+      onCloseAddModal?.();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [addModalOpen, costCenterOptions, onCloseAddModal]);
 
   const openEdit = (r: PurchaseRequest) => {
     setEditing(r);
@@ -306,30 +316,6 @@ export function ProcurementView({
 
   return (
     <div className="space-y-4">
-      {/* Üst Başlık ve Yeni Talep Butonu */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
-            <ShoppingCart className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-zinc-950 dark:text-zinc-50">
-              Satın Alma Talepleri
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Saha ve teknik ofis ihtiyaçları için satın alma taleplerini oluşturun, onaylayın ve tedarik sürecini takip edin.
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={openNew}
-          className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
-        >
-          <Plus className="h-4 w-4" />
-          Yeni Talep
-        </Button>
-      </div>
-
       {/* 5 KPI Özet Kartı */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Card className="flex items-center gap-3 p-3.5">
@@ -393,50 +379,38 @@ export function ProcurementView({
 
       {/* Durum Sekmeleri, Arama ve Tablo */}
       <Card className="overflow-hidden">
-        {/* Sekmeler */}
-        <div className="flex flex-wrap items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 px-3 pt-2">
-          {TABS.map((t) => {
-            const isActive = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+        {/* Sekmeler + Arama, Maliyet Merkezi, Excel İndir ve Yeni Talep */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {TABS.map((t) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                      ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                      : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                   }`}
                 >
-                  {counts[t.id]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{t.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    {counts[t.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Arama ve Filtre Çubuğu */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Talep no, başlık, kalem ara..."
-                className="h-8 w-56 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3 text-xs"
-              />
-            </div>
-
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <select
               value={costCenterFilter}
               onChange={(e) => setCostCenterFilter(e.target.value)}
@@ -449,12 +423,12 @@ export function ProcurementView({
                 </option>
               ))}
             </select>
-          </div>
 
-          <Button variant="outline" size="sm" onClick={exportExcel} disabled={filtered.length === 0}>
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            Excel İndir
-          </Button>
+            <Button variant="outline" size="sm" onClick={exportExcel} disabled={filtered.length === 0}>
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              Excel İndir
+            </Button>
+          </div>
         </div>
 
         {/* Talepler Tablosu */}
@@ -759,6 +733,13 @@ export function ProcurementView({
                       Kalem Ekle
                     </Button>
                   </div>
+                  <div className="grid grid-cols-12 gap-2 text-[10px] font-medium uppercase text-zinc-500">
+                    <span className="col-span-5">Malzeme / İmalat Adı</span>
+                    <span className="col-span-2">Miktar</span>
+                    <span className="col-span-2">Birim</span>
+                    <span className="col-span-2">Birim Fiyat (₺)</span>
+                    <span className="col-span-1" />
+                  </div>
                   {items.map((it) => (
                     <div key={it.id} className="grid grid-cols-12 gap-2 items-center">
                       <input
@@ -787,30 +768,35 @@ export function ProcurementView({
                         placeholder="Miktar"
                         className="col-span-2 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2"
                       />
-                      <input
-                        type="text"
+                      <select
                         value={it.unit}
                         onChange={(e) =>
                           setItems((prev) =>
                             prev.map((x) => (x.id === it.id ? { ...x, unit: e.target.value } : x))
                           )
                         }
-                        placeholder="Birim"
                         className="col-span-2 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2"
-                      />
+                      >
+                        {PROCUREMENT_UNITS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
                       <input
                         type="number"
                         min="0"
                         step="0.01"
-                        value={it.unitPrice}
+                        value={it.unitPrice || ''}
                         onChange={(e) =>
                           setItems((prev) =>
                             prev.map((x) =>
-                              x.id === it.id ? { ...x, unitPrice: Number(e.target.value) } : x
+                              x.id === it.id ? { ...x, unitPrice: Number(e.target.value) || 0 } : x
                             )
                           )
                         }
-                        placeholder="Birim ₺"
+                        placeholder="0,00 ₺"
+                        title="Birim Fiyat (₺)"
                         className="col-span-2 h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2"
                       />
                       <Button

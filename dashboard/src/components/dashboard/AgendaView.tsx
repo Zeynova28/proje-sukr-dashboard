@@ -4,20 +4,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
-  BarChart3,
   Calendar,
   CalendarDays,
   Camera,
   Check,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
   Clock,
   FileText,
   HardHat,
   Image as ImageIcon,
   Layers,
-  ListChecks,
   Lock,
   Package,
   PauseCircle,
@@ -51,6 +48,7 @@ export interface AgendaPhoto {
 }
 
 export type AgendaWorkUnit = 'm³' | 'm²' | 'mtül' | 'metre' | 'ton' | 'adet';
+type ModalTab = 'general' | 'work' | 'issues' | 'photos';
 
 export interface DailyAgendaEntry {
   date: string;
@@ -75,6 +73,13 @@ export interface DailyAgendaEntry {
 const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const WEATHER_OPTIONS = ['Güneşli', 'Parçalı Bulutlu', 'Bulutlu', 'Yağmurlu', 'Rüzgarlı', 'Karlı'];
 const UNIT_LIST: AgendaWorkUnit[] = ['m³', 'm²', 'mtül', 'metre', 'ton', 'adet'];
+
+const MODAL_TABS: { id: ModalTab; label: string }[] = [
+  { id: 'general', label: 'Genel & Saha' },
+  { id: 'work', label: 'İmalat & Çalışma' },
+  { id: 'issues', label: 'Sorunlar & Ek Notlar' },
+  { id: 'photos', label: 'Fotoğraflar' },
+];
 
 function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -137,27 +142,17 @@ function compressImage(file: File): Promise<string> {
   });
 }
 
-function SectionBox({
-  icon,
-  title,
-  children,
+export function AgendaView({
+  project,
+  searchQuery = '',
+  addModalOpen = false,
+  onCloseAddModal,
 }: {
-  icon: React.ReactNode;
-  title: string;
-  children: React.ReactNode;
+  project: Project | undefined;
+  searchQuery?: string;
+  addModalOpen?: boolean;
+  onCloseAddModal?: () => void;
 }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-      <div className="flex items-center gap-2 border-b border-slate-200/80 dark:border-zinc-800 bg-slate-100/80 dark:bg-zinc-800/70 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-zinc-100">
-        <span className="text-slate-600 dark:text-zinc-400">{icon}</span>
-        <span>{title}</span>
-      </div>
-      <div className="p-3.5 space-y-3">{children}</div>
-    </div>
-  );
-}
-
-export function AgendaView({ project }: { project: Project | undefined }) {
   const storageKey = project ? `proje_sukr_agenda_${project.id}` : 'proje_sukr_agenda_default';
 
   const [cursor, setCursor] = useState(() => {
@@ -166,6 +161,7 @@ export function AgendaView({ project }: { project: Project | undefined }) {
   });
   const [entries, setEntries] = useState<Record<string, DailyAgendaEntry>>({});
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [modalTab, setModalTab] = useState<ModalTab>('general');
   const [form, setForm] = useState<DailyAgendaEntry>(() => emptyEntry(toDateKey(new Date())));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -180,6 +176,24 @@ export function AgendaView({ project }: { project: Project | undefined }) {
     }, 0);
     return () => clearTimeout(id);
   }, [storageKey]);
+
+  useEffect(() => {
+    if (!addModalOpen) return;
+    const id = setTimeout(() => {
+      const key = toDateKey(new Date());
+      const existing = entries[key];
+      setErrorMsg(null);
+      setModalTab('general');
+      setSelectedDate(key);
+      setForm(
+        existing
+          ? { ...emptyEntry(key), ...existing, workItemName: existing.workItemName ?? '' }
+          : emptyEntry(key)
+      );
+      onCloseAddModal?.();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [addModalOpen, entries, onCloseAddModal]);
 
   const persistEntries = (next: Record<string, DailyAgendaEntry>) => {
     try {
@@ -221,6 +235,7 @@ export function AgendaView({ project }: { project: Project | undefined }) {
 
   const openDay = (dateKey: string) => {
     setErrorMsg(null);
+    setModalTab('general');
     setSelectedDate(dateKey);
     const existing = entries[dateKey];
     setForm(
@@ -287,6 +302,8 @@ export function AgendaView({ project }: { project: Project | undefined }) {
     }
   };
 
+  const q = searchQuery.trim().toLowerCase();
+
   return (
     <>
       <Card className="overflow-hidden">
@@ -350,15 +367,24 @@ export function AgendaView({ project }: { project: Project | undefined }) {
             const entry = entries[cell.dateKey];
             const isToday = cell.dateKey === todayKey;
             const locked = isDayLocked(cell.dateKey, Boolean(entry));
+            const matchesSearch =
+              !q ||
+              cell.dateKey.includes(q) ||
+              (entry &&
+                (entry.worksDone.toLowerCase().includes(q) ||
+                  (entry.workItemName ?? '').toLowerCase().includes(q) ||
+                  entry.materials.toLowerCase().includes(q) ||
+                  entry.meal.toLowerCase().includes(q) ||
+                  entry.siteIssues.toLowerCase().includes(q)));
 
             return (
               <button
                 key={cell.dateKey}
                 type="button"
                 onClick={() => openDay(cell.dateKey!)}
-                className={`group flex min-h-[88px] flex-col justify-between p-2 text-left transition-colors cursor-pointer hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 ${
+                className={`group flex min-h-[88px] flex-col justify-between p-2 text-left transition-all cursor-pointer hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 ${
                   isToday ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
-                }`}
+                } ${q && !matchesSearch ? 'opacity-30' : ''}`}
               >
                 <div className="flex w-full items-center justify-between">
                   <span
@@ -406,7 +432,7 @@ export function AgendaView({ project }: { project: Project | undefined }) {
         </div>
       </Card>
 
-      {/* Gün Detayı / Şantiye Günlüğü Modalı */}
+      {/* Gün Detayı / Şantiye Günlüğü Popup Modalı (Tema Uyumlu & Tablı) */}
       <AnimatePresence>
         {selectedDate && (
           <motion.div
@@ -415,29 +441,30 @@ export function AgendaView({ project }: { project: Project | undefined }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSelectedDate(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-2.5 sm:p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-3 sm:p-4 backdrop-blur-[2px]"
           >
             <motion.div
               key="agenda-modal-panel"
               initial={{ opacity: 0, scale: 0.97, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 12 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950 shadow-2xl"
+              className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
             >
-              {/* Üst Başlık */}
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3.5">
+              {/* Modal Başlık */}
+              <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1e3a5f] text-white shadow-xs">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
                     <HardHat className="h-4.5 w-4.5" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="truncate text-sm font-bold text-slate-900 dark:text-zinc-50">
+                    <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">
                       Şantiye Günlüğü —{' '}
                       {new Date(selectedDate + 'T00:00:00').toLocaleDateString('tr-TR', { dateStyle: 'full' })}
                     </h3>
-                    <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
-                      {project?.name ?? 'Proje'} · Günlük saha bilgileri, özel notlar ve fotoğraflar
+                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {project?.name ?? 'Proje'} · Günlük saha bilgileri, notlar ve fotoğraflar
                     </p>
                   </div>
                 </div>
@@ -446,14 +473,46 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                 </Button>
               </div>
 
-              {/* İçerik Formu */}
+              {/* Modal Sekmeleri */}
+              <div className="flex flex-wrap items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 pt-2">
+                {MODAL_TABS.map((t) => {
+                  const active = modalTab === t.id;
+                  const countBadge =
+                    t.id === 'photos' && form.photos.length > 0
+                      ? form.photos.length
+                      : t.id === 'issues' && form.customFields.length > 0
+                      ? form.customFields.length
+                      : null;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setModalTab(t.id)}
+                      className={`flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-zinc-900 text-zinc-950 dark:border-zinc-100 dark:text-zinc-50'
+                          : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      <span>{t.label}</span>
+                      {countBadge !== null && (
+                        <span className="rounded-full bg-zinc-200 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px]">
+                          {countBadge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Form İçeriği */}
               <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-hidden">
-                <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+                <div className="flex-1 space-y-3.5 overflow-y-auto p-5 text-xs">
                   {selectedLocked && (
                     <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                       <Lock className="h-3.5 w-3.5 shrink-0" />
                       <span>
-                        Bu günün kaydı ertesi gün saat <strong>03:00</strong> itibarıyla kilitlenmiştir. Görüntüleyebilirsiniz ancak düzenleme veya silme yapılamaz.
+                        Bu günün kaydı ertesi gün saat <strong>03:00</strong> itibarıyla kilitlenmiştir. Düzenleme veya silme yapılamaz.
                       </span>
                     </div>
                   )}
@@ -463,387 +522,380 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                     </div>
                   )}
 
-                  <fieldset disabled={selectedLocked} className="space-y-3 disabled:opacity-80">
-                  {/* 1. Genel Bilgiler */}
-                  <SectionBox icon={<ClipboardList className="h-3.5 w-3.5" />} title="Genel Bilgiler">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Tarih<span className="text-rose-500">*</span>
-                        </label>
-                        <div className="relative flex items-center">
-                          <Calendar className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="date"
-                            value={form.date}
-                            readOnly
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 pl-8 pr-3 text-slate-700 dark:text-zinc-200"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Hava Durumu<span className="text-rose-500">*</span>
-                        </label>
-                        <div className="relative flex items-center">
-                          <Sun className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-amber-500" />
-                          <select
-                            value={form.weather}
-                            onChange={(e) => setForm({ ...form, weather: e.target.value })}
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3"
-                          >
-                            {WEATHER_OPTIONS.map((w) => (
-                              <option key={w} value={w}>
-                                {w}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Şantiyeye Gelen İşçi Adedi<span className="text-rose-500">*</span>
-                        </label>
-                        <div className="relative flex items-center">
-                          <UserCheck className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="number"
-                            min="0"
-                            value={form.workerCount}
-                            onChange={(e) => setForm({ ...form, workerCount: e.target.value })}
-                            placeholder="28"
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </SectionBox>
-
-                  {/* 2. Şantiyede Yemek ve Malzeme */}
-                  <SectionBox icon={<Utensils className="h-3.5 w-3.5" />} title="Şantiyede Yemek ve Malzeme">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Şantiyede Verilen Yemek
-                        </label>
-                        <div className="relative flex items-center">
-                          <Utensils className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            value={form.meal}
-                            onChange={(e) => setForm({ ...form, meal: e.target.value })}
-                            placeholder="Örn: Mercimek çorbası, tavuk sote, pilav, ayran"
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Şantiyeye Gelen Malzeme
-                        </label>
-                        <div className="relative flex items-center">
-                          <Package className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            value={form.materials}
-                            onChange={(e) => setForm({ ...form, materials: e.target.value })}
-                            placeholder="Örn: 40 m³ C30 beton, 12 ton Ø14 demir"
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </SectionBox>
-
-                  {/* 3. Yapılan İşler */}
-                  <SectionBox icon={<ListChecks className="h-3.5 w-3.5" />} title="Yapılan İşler">
-                    <div>
-                      <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                        Şantiyede Yapılan İşler
-                      </label>
-                      <div className="relative">
-                        <FileText className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                        <textarea
-                          rows={2}
-                          value={form.worksDone}
-                          onChange={(e) => setForm({ ...form, worksDone: e.target.value })}
-                          placeholder="Gün içinde yapılan imalatlar ve faaliyetler..."
-                          className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 py-2 pl-8 pr-3"
-                        />
-                      </div>
-                    </div>
-                  </SectionBox>
-
-                  {/* 4. İmalat ve Çalışma Bilgileri */}
-                  <SectionBox icon={<BarChart3 className="h-3.5 w-3.5" />} title="İmalat ve Çalışma Bilgileri">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                      <div className="sm:col-span-4">
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Yapılan İmalat İsmi
-                        </label>
-                        <div className="relative flex items-center">
-                          <Layers className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            value={form.workItemName}
-                            onChange={(e) => setForm({ ...form, workItemName: e.target.value })}
-                            placeholder="Örn: C30 Beton Dökümü"
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-4">
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Yapılan İmalatın Miktarı
-                        </label>
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            value={form.workQuantity}
-                            onChange={(e) => setForm({ ...form, workQuantity: e.target.value })}
-                            placeholder="120"
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3"
-                          />
-                          <select
-                            value={form.workUnit}
-                            onChange={(e) =>
-                              setForm({ ...form, workUnit: e.target.value as AgendaWorkUnit })
-                            }
-                            className="h-9 shrink-0 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2"
-                          >
-                            {UNIT_LIST.map((u) => (
-                              <option key={u} value={u}>
-                                {u}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Başlangıç Saati
-                        </label>
-                        <div className="relative flex items-center">
-                          <Clock className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="time"
-                            value={form.startTime}
-                            onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-2"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Bitiş Saati
-                        </label>
-                        <div className="relative flex items-center">
-                          <Clock className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <input
-                            type="time"
-                            value={form.endTime}
-                            onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                            className="h-9 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 pl-8 pr-2"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Çalışmanın Durduğu Saatler ve Nedenleri
-                        </label>
-                        <div className="relative">
-                          <PauseCircle className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <textarea
-                            rows={2}
-                            value={form.stoppageHoursAndReasons}
-                            onChange={(e) =>
-                              setForm({ ...form, stoppageHoursAndReasons: e.target.value })
-                            }
-                            placeholder="Örn: 14:00–15:30 arası şiddetli yağış / elektrik kesintisi"
-                            className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 py-2 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                          Günlük İlerleme Durumu
-                        </label>
-                        <div className="relative">
-                          <TrendingUp className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                          <textarea
-                            rows={2}
-                            value={form.dailyProgress}
-                            onChange={(e) => setForm({ ...form, dailyProgress: e.target.value })}
-                            placeholder="Örn: A Blok 2. kat duvar imalatı %85 tamamlandı."
-                            className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 py-2 pl-8 pr-3"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </SectionBox>
-
-                  {/* 5. Sorunlar */}
-                  <SectionBox icon={<AlertTriangle className="h-3.5 w-3.5" />} title="Sorunlar">
-                    <div>
-                      <label className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">
-                        Şantiyede Yaşanan Sorunlar
-                      </label>
-                      <div className="relative">
-                        <AlertTriangle className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                        <textarea
-                          rows={2}
-                          value={form.siteIssues}
-                          onChange={(e) => setForm({ ...form, siteIssues: e.target.value })}
-                          placeholder="İSG, malzeme gecikmesi, ekipman arızası vb."
-                          className="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 py-2 pl-8 pr-3"
-                        />
-                      </div>
-                    </div>
-                  </SectionBox>
-
-                  {/* 6. Ek Alanlar */}
-                  <SectionBox icon={<Pencil className="h-3.5 w-3.5" />} title="Ek Alanlar">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-700 dark:text-zinc-300">
-                        Ek Alanlar & Özel Notlar
-                      </span>
-                      <Button type="button" variant="outline" size="sm" onClick={addCustomField}>
-                        <Plus className="h-3.5 w-3.5" />
-                        Yeni Satır Ekle
-                      </Button>
-                    </div>
-                    {form.customFields.length === 0 ? (
-                      <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800/50 px-3 py-2 text-[11px] text-slate-500">
-                        <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        İsterseniz ek kalemler ekleyip karşısına not alabilirsiniz.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {form.customFields.map((cf) => (
-                          <div key={cf.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <input
-                              type="text"
-                              value={cf.label}
-                              onChange={(e) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  customFields: prev.customFields.map((x) =>
-                                    x.id === cf.id ? { ...x, label: e.target.value } : x
-                                  ),
-                                }))
-                              }
-                              placeholder="Başlık (Örn: Ziyaretçi / Denetim)"
-                              className="h-8 flex-1 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5"
-                            />
-                            <input
-                              type="text"
-                              value={cf.note}
-                              onChange={(e) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  customFields: prev.customFields.map((x) =>
-                                    x.id === cf.id ? { ...x, note: e.target.value } : x
-                                  ),
-                                }))
-                              }
-                              placeholder="Karşısına not..."
-                              className="h-8 flex-[1.5] rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5"
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  customFields: prev.customFields.filter((x) => x.id !== cf.id),
-                                }))
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </SectionBox>
-
-                  {/* 7. Fotoğraflar */}
-                  <SectionBox icon={<ImageIcon className="h-3.5 w-3.5" />} title="Fotoğraflar">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-slate-700 dark:text-zinc-300">
-                        Saha Fotoğrafları ({form.photos.length})
-                      </span>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-1.5 font-medium text-slate-700 dark:text-zinc-200 shadow-2xs hover:bg-slate-50 dark:hover:bg-zinc-700">
-                        <UploadCloud className="h-3.5 w-3.5" />
-                        Fotoğraf Yükle
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => void handlePhotoUpload(e.target.files)}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-
-                    {form.photos.length > 0 && (
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {form.photos.map((ph) => (
-                          <div
-                            key={ph.id}
-                            className="group relative overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={ph.dataUrl}
-                              alt={ph.name}
-                              className="h-24 w-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  photos: prev.photos.filter((x) => x.id !== ph.id),
-                                }))
-                              }
-                              className="absolute right-1 top-1 rounded-full bg-zinc-950/70 p-1 text-white opacity-90 hover:bg-rose-600 cursor-pointer"
-                              title="Fotoğrafı kaldır"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                            <div className="truncate bg-slate-50 dark:bg-zinc-900 px-1.5 py-1 text-[10px] text-slate-500">
-                              {ph.name}
+                  <fieldset disabled={selectedLocked} className="space-y-4 disabled:opacity-80">
+                    {modalTab === 'general' && (
+                      <>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Tarih *
+                            </label>
+                            <div className="relative flex items-center">
+                              <Calendar className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="date"
+                                value={form.date}
+                                readOnly
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 pl-8 pr-3"
+                              />
                             </div>
                           </div>
-                        ))}
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Hava Durumu *
+                            </label>
+                            <div className="relative flex items-center">
+                              <Sun className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-amber-500" />
+                              <select
+                                value={form.weather}
+                                onChange={(e) => setForm({ ...form, weather: e.target.value })}
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3"
+                              >
+                                {WEATHER_OPTIONS.map((w) => (
+                                  <option key={w} value={w}>
+                                    {w}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Şantiyeye Gelen İşçi Adedi *
+                            </label>
+                            <div className="relative flex items-center">
+                              <UserCheck className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="number"
+                                min="0"
+                                value={form.workerCount}
+                                onChange={(e) => setForm({ ...form, workerCount: e.target.value })}
+                                placeholder="28"
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Şantiyede Verilen Yemek
+                            </label>
+                            <div className="relative flex items-center">
+                              <Utensils className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="text"
+                                value={form.meal}
+                                onChange={(e) => setForm({ ...form, meal: e.target.value })}
+                                placeholder="Örn: Mercimek çorbası, tavuk sote, pilav, ayran"
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Şantiyeye Gelen Malzeme
+                            </label>
+                            <div className="relative flex items-center">
+                              <Package className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="text"
+                                value={form.materials}
+                                onChange={(e) => setForm({ ...form, materials: e.target.value })}
+                                placeholder="Örn: 40 m³ C30 beton, 12 ton Ø14 demir"
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {modalTab === 'work' && (
+                      <>
+                        <div>
+                          <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                            Şantiyede Yapılan İşler
+                          </label>
+                          <div className="relative">
+                            <FileText className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                            <textarea
+                              rows={2}
+                              value={form.worksDone}
+                              onChange={(e) => setForm({ ...form, worksDone: e.target.value })}
+                              placeholder="Gün içinde yapılan imalatlar ve faaliyetler..."
+                              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 py-2 pl-8 pr-3"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                          <div className="sm:col-span-5">
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Yapılan İmalat İsmi
+                            </label>
+                            <div className="relative flex items-center">
+                              <Layers className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="text"
+                                value={form.workItemName}
+                                onChange={(e) => setForm({ ...form, workItemName: e.target.value })}
+                                placeholder="Örn: C30 Beton Dökümü"
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Miktar & Birim
+                            </label>
+                            <div className="flex gap-1">
+                              <input
+                                type="text"
+                                value={form.workQuantity}
+                                onChange={(e) => setForm({ ...form, workQuantity: e.target.value })}
+                                placeholder="120"
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5"
+                              />
+                              <select
+                                value={form.workUnit}
+                                onChange={(e) =>
+                                  setForm({ ...form, workUnit: e.target.value as AgendaWorkUnit })
+                                }
+                                className="h-9 shrink-0 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2"
+                              >
+                                {UNIT_LIST.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Başlangıç
+                            </label>
+                            <div className="relative flex items-center">
+                              <Clock className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="time"
+                                value={form.startTime}
+                                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-7 pr-1.5"
+                              />
+                            </div>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Bitiş
+                            </label>
+                            <div className="relative flex items-center">
+                              <Clock className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-zinc-400" />
+                              <input
+                                type="time"
+                                value={form.endTime}
+                                onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-7 pr-1.5"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Çalışmanın Durduğu Saatler ve Nedenleri
+                            </label>
+                            <div className="relative">
+                              <PauseCircle className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <textarea
+                                rows={2}
+                                value={form.stoppageHoursAndReasons}
+                                onChange={(e) =>
+                                  setForm({ ...form, stoppageHoursAndReasons: e.target.value })
+                                }
+                                placeholder="Örn: 14:00–15:30 arası şiddetli yağış"
+                                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 py-2 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                              Günlük İlerleme Durumu
+                            </label>
+                            <div className="relative">
+                              <TrendingUp className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                              <textarea
+                                rows={2}
+                                value={form.dailyProgress}
+                                onChange={(e) => setForm({ ...form, dailyProgress: e.target.value })}
+                                placeholder="Örn: A Blok 2. kat duvar %85 tamamlandı."
+                                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 py-2 pl-8 pr-3"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {modalTab === 'issues' && (
+                      <>
+                        <div>
+                          <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                            Şantiyede Yaşanan Sorunlar
+                          </label>
+                          <div className="relative">
+                            <AlertTriangle className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                            <textarea
+                              rows={3}
+                              value={form.siteIssues}
+                              onChange={(e) => setForm({ ...form, siteIssues: e.target.value })}
+                              placeholder="İSG, malzeme gecikmesi, ekipman arızası vb."
+                              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 py-2 pl-8 pr-3"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                              Ek Alanlar & Özel Notlar
+                            </span>
+                            <Button type="button" variant="outline" size="sm" onClick={addCustomField}>
+                              <Plus className="h-3.5 w-3.5" />
+                              Yeni Satır Ekle
+                            </Button>
+                          </div>
+                          {form.customFields.length === 0 ? (
+                            <div className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-800/50 px-3 py-2 text-[11px] text-zinc-500">
+                              <Pencil className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                              İsterseniz ek kalemler ekleyip karşısına not alabilirsiniz.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {form.customFields.map((cf) => (
+                                <div key={cf.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                  <input
+                                    type="text"
+                                    value={cf.label}
+                                    onChange={(e) =>
+                                      setForm((prev) => ({
+                                        ...prev,
+                                        customFields: prev.customFields.map((x) =>
+                                          x.id === cf.id ? { ...x, label: e.target.value } : x
+                                        ),
+                                      }))
+                                    }
+                                    placeholder="Başlık (Örn: Ziyaretçi / Denetim)"
+                                    className="h-8 flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={cf.note}
+                                    onChange={(e) =>
+                                      setForm((prev) => ({
+                                        ...prev,
+                                        customFields: prev.customFields.map((x) =>
+                                          x.id === cf.id ? { ...x, note: e.target.value } : x
+                                        ),
+                                      }))
+                                    }
+                                    placeholder="Karşısına not..."
+                                    className="h-8 flex-[1.5] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-2.5"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() =>
+                                      setForm((prev) => ({
+                                        ...prev,
+                                        customFields: prev.customFields.filter((x) => x.id !== cf.id),
+                                      }))
+                                    }
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {modalTab === 'photos' && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
+                            <ImageIcon className="h-4 w-4 text-zinc-500" />
+                            Saha Fotoğrafları ({form.photos.length})
+                          </div>
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-1.5 font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700">
+                            <UploadCloud className="h-3.5 w-3.5" />
+                            Fotoğraf Yükle
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              onChange={(e) => void handlePhotoUpload(e.target.files)}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {form.photos.length === 0 ? (
+                          <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-10 text-center text-zinc-500">
+                            Henüz saha fotoğrafı eklenmedi.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                            {form.photos.map((ph) => (
+                              <div
+                                key={ph.id}
+                                className="group relative overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={ph.dataUrl}
+                                  alt={ph.name}
+                                  className="h-28 w-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      photos: prev.photos.filter((x) => x.id !== ph.id),
+                                    }))
+                                  }
+                                  className="absolute right-1 top-1 rounded-full bg-zinc-950/70 p-1 text-white opacity-90 hover:bg-rose-600 cursor-pointer"
+                                  title="Fotoğrafı kaldır"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                                <div className="truncate bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-[10px] text-zinc-500">
+                                  {ph.name}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
-                  </SectionBox>
                   </fieldset>
                 </div>
 
                 {/* Alt İşlem Çubuğu */}
-                <div className="flex items-center justify-between border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3">
+                <div className="flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 px-5 py-3">
                   {selectedLocked ? (
                     <Badge variant="warning">
                       <Lock className="h-3 w-3" /> Kilitli (03:00)
                     </Badge>
                   ) : entries[selectedDate] ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleDeleteDay}
-                      className="border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400"
-                    >
+                    <Button type="button" variant="destructive" size="sm" onClick={handleDeleteDay}>
                       <Trash2 className="h-3.5 w-3.5" />
                       Günü Sil
                     </Button>
@@ -855,12 +907,7 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                       {selectedLocked ? 'Kapat' : 'İptal'}
                     </Button>
                     {!selectedLocked && (
-                      <Button
-                        type="submit"
-                        variant="default"
-                        size="sm"
-                        className="bg-[#1e3a5f] text-white hover:bg-[#162d4a] dark:bg-zinc-100 dark:text-zinc-900"
-                      >
+                      <Button type="submit" variant="default" size="sm">
                         <Check className="h-3.5 w-3.5" />
                         Kaydet
                       </Button>
