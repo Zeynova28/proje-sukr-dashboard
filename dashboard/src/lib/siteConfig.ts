@@ -90,6 +90,24 @@ export interface DesignSystemConfig {
   radius: RadiusConfig;
 }
 
+export interface CompanyImprintConfig {
+  brandName: string;
+  companyName: string;
+  legalForm: string;
+  mersisNo: string;
+  tradeRegistryNo: string;
+  taxOffice: string;
+  taxNumber: string;
+  address: string;
+  cityCountry: string;
+  email: string;
+  kepAddress: string;
+  phone: string;
+  website: string;
+  responsiblePerson: string;
+  workingHours: string;
+}
+
 export interface SiteConfig {
   site: {
     siteName: string;
@@ -99,6 +117,7 @@ export interface SiteConfig {
     maintenanceMode: boolean;
     maintenanceMessage: string;
   };
+  imprint: CompanyImprintConfig;
   branding: SiteBrandingConfig;
   theme: {
     defaultMode: ThemeDefaultMode;
@@ -202,15 +221,34 @@ export const DEFAULT_RADIUS: RadiusConfig = {
   inputRadius: 0.5,
 };
 
+export const DEFAULT_IMPRINT: CompanyImprintConfig = {
+  brandName: 'Şantiyem Paneli',
+  companyName: 'Şantiyem Teknoloji ve Yapı Yazılımları A.Ş.',
+  legalForm: 'Anonim Şirket (A.Ş.)',
+  mersisNo: '0789-0123-4560-0018',
+  tradeRegistryNo: 'İstanbul Ticaret Sicil Müdürlüğü · 412890-5',
+  taxOffice: 'Beşiktaş Vergi Dairesi',
+  taxNumber: '7890123456',
+  address: 'Büyükdere Cad. No: 199, Kat: 12, Levent',
+  cityCountry: '34394 Şişli / İstanbul, Türkiye',
+  email: 'destek@santiyempaneli.com',
+  kepAddress: 'santiyemteknoloji@hs01.kep.tr',
+  phone: '+90 (212) 900 45 20',
+  website: 'https://santiyempaneli.com',
+  responsiblePerson: 'Yönetim Kurulu / Yazılım Operasyon Direktörlüğü',
+  workingHours: 'Pazartesi – Cuma, 09:00 – 18:00 (TSİ)',
+};
+
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   site: {
-    siteName: 'Şantiye Yönetim Sistemi',
+    siteName: 'Şantiyem Paneli',
     siteSubtitle: 'Çok projeli standart imalat, ilerleme ve taşeron takip sistemi',
-    supportEmail: 'destek@raumops.com',
-    supportPhone: '',
+    supportEmail: 'destek@santiyempaneli.com',
+    supportPhone: '+90 (212) 900 45 20',
     maintenanceMode: false,
     maintenanceMessage: 'Sistem planlı bakım çalışması nedeniyle kısa süreliğine kapalıdır.',
   },
+  imprint: DEFAULT_IMPRINT,
   branding: DEFAULT_BRANDING,
   theme: {
     defaultMode: 'light',
@@ -305,6 +343,7 @@ export function mergeSiteConfig(parsed?: Partial<SiteConfig> | null): SiteConfig
   if (!parsed) return DEFAULT_SITE_CONFIG;
   return {
     site: { ...DEFAULT_SITE_CONFIG.site, ...(parsed.site ?? {}) },
+    imprint: { ...DEFAULT_IMPRINT, ...(parsed.imprint ?? {}) },
     branding: { ...DEFAULT_BRANDING, ...(parsed.branding ?? {}) },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...(parsed.theme ?? {}) },
     design: {
