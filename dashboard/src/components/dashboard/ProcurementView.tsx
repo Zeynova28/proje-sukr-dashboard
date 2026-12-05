@@ -122,6 +122,23 @@ export function ProcurementView({
 
   const [requests, setRequests] = useState<PurchaseRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | ProcurementStatus>('all');
+
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const d = sp.get('durum');
+    if (d && ['all', 'draft', 'pending', 'approved', 'ordered', 'rejected'].includes(d)) {
+      const id = setTimeout(() => setActiveTab(d as 'all' | ProcurementStatus), 0);
+      return () => clearTimeout(id);
+    }
+  }, []);
+
+  const selectProcurementTab = (next: 'all' | ProcurementStatus) => {
+    setActiveTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'all') url.searchParams.delete('durum');
+    else url.searchParams.set('durum', next);
+    window.history.replaceState({}, '', url.pathname + url.search);
+  };
   const [costCenterFilter, setCostCenterFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -388,7 +405,7 @@ export function ProcurementView({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setActiveTab(t.id)}
+                  onClick={() => selectProcurementTab(t.id)}
                   className={`flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     isActive
                       ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'

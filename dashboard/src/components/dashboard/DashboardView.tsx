@@ -34,20 +34,56 @@ import { ContractsTable, type ContractInput } from '@/components/dashboard/Contr
 import { CostBudgetView } from '@/components/dashboard/CostBudgetView';
 import { ProcurementView } from '@/components/dashboard/ProcurementView';
 import { AgendaView } from '@/components/dashboard/AgendaView';
+import { AgencyManagementView } from '@/components/dashboard/AgencyManagementView';
+import { ProjectOverviewDiary } from '@/components/dashboard/ProjectOverviewDiary';
+import { TasksView } from '@/components/dashboard/TasksView';
+import { SupportTicketsView } from '@/components/dashboard/SupportTicketsView';
+import { FloorPlannerView } from '@/components/dashboard/FloorPlannerView';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
 const STORAGE_SECTION_KEY = 'proje_sukr_matrix_section';
 
-export function DashboardView({ activeTab }: { activeTab: DashboardTab }) {
+const TAB_SLUGS: Partial<Record<DashboardTab, string>> = {
+  overview: 'overview',
+  panel: 'panel',
+  tasks: 'gorevler',
+  support: 'destek',
+  planner: 'plan-editoru',
+  matrix: 'matris',
+  weekly: 'haftalik',
+  contracts: 'sozlesmeler',
+  cost: 'maliyet',
+  procurement: 'satin-alma',
+  agenda: 'ajanda',
+  agency: 'ajans',
+};
+
+export function DashboardView({
+  activeTab,
+  projectCode,
+}: {
+  activeTab: DashboardTab;
+  projectCode?: string;
+}) {
   return (
     <PlanGuard>
-      {(profile) => <DashboardContent activeTab={activeTab} profile={profile} />}
+      {(profile) => (
+        <DashboardContent activeTab={activeTab} projectCode={projectCode} profile={profile} />
+      )}
     </PlanGuard>
   );
 }
 
-function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; profile: Profile }) {
+function DashboardContent({
+  activeTab,
+  projectCode,
+  profile,
+}: {
+  activeTab: DashboardTab;
+  projectCode?: string;
+  profile: Profile;
+}) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -66,6 +102,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
   const [addContractModalOpen, setAddContractModalOpen] = useState(false);
   const [addProcurementModalOpen, setAddProcurementModalOpen] = useState(false);
   const [addAgendaModalOpen, setAddAgendaModalOpen] = useState(false);
+  const [addAgencyModalOpen, setAddAgencyModalOpen] = useState(false);
 
   const selectProject = useCallback((id: string | null) => {
     setProjectId(id);
@@ -90,22 +127,39 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
     }
   }, []);
 
-  const fetchProjects = useCallback(async (selectId?: string) => {
-    const { data, error } = await supabase
-      .from('projects')
-      .select('*')
-      .order('created_at', { ascending: true });
-    if (error) return setStatusMsg(`Hata: ${error.message}`);
-    const list = data ?? [];
-    setProjects(list);
-    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_PROJECT_KEY) : null;
-    setProjectId((cur) => {
-      if (selectId) return selectId;
-      if (cur && list.some((p) => p.id === cur)) return cur;
-      if (saved && list.some((p) => p.id === saved)) return saved;
-      return list[0]?.id ?? null;
-    });
-  }, []);
+  const fetchProjects = useCallback(
+    async (selectId?: string) => {
+      const { data, error } = await supabase
+        .from('projects')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (error) return setStatusMsg(`Hata: ${error.message}`);
+      const list = data ?? [];
+      setProjects(list);
+
+      const saved =
+        typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_PROJECT_KEY) : null;
+
+      let chosen: Project | undefined;
+      if (selectId) {
+        chosen = list.find((p) => p.id === selectId);
+      } else if (projectCode) {
+        chosen = list.find((p) => p.code === projectCode) ?? list[0];
+      } else {
+        chosen =
+          (saved ? list.find((p) => p.id === saved) : undefined) ?? list[0];
+      }
+
+      const nextId = chosen?.id ?? null;
+      selectProject(nextId);
+
+      if (chosen?.code && chosen.code !== projectCode) {
+        const slug = TAB_SLUGS[activeTab] ?? 'overview';
+        router.replace(`/${chosen.code}/${slug}`);
+      }
+    },
+    [activeTab, projectCode, router, selectProject]
+  );
 
   const fetchDetails = useCallback(async (pid: string) => {
     setLoading(true);
@@ -522,26 +576,44 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           : activeProject?.name ?? 'Proje seçin'
       }
       activeTab={activeTab}
-      onSelectTab={(t) =>
-        router.push(
-          t === 'overview'
-            ? '/panel'
-            : t === 'matrix'
-            ? '/matris'
-            : t === 'weekly'
-            ? '/haftalik'
-            : t === 'cost'
-            ? '/maliyet'
-            : t === 'procurement'
-            ? '/satin-alma'
-            : t === 'agenda'
-            ? '/ajanda'
-            : '/sozlesmeler'
-        )
-      }
+      onSelectTab={(t) => {
+        if (
+          [
+            'hakedis',
+            'butce',
+            'satinalma',
+            'depo',
+            'saha',
+            'teknik-ofis',
+            'ihale',
+            'finans',
+            'ik-puantaj',
+            'kalite-isg',
+            'satis',
+            'raporlama',
+          ].includes(t)
+        ) {
+          router.push(`/moduller/${t}`);
+          return;
+        }
+        if (t === 'admin') {
+          router.push('/admin');
+          return;
+        }
+        const code = activeProject?.code ?? projectCode;
+        const slug = TAB_SLUGS[t] ?? 'overview';
+        router.push(code ? `/${code}/${slug}` : `/${slug}`);
+      }}
       projects={projects}
       projectId={projectId}
-      onSelectProject={selectProject}
+      onSelectProject={(id) => {
+        selectProject(id);
+        const next = projects.find((p) => p.id === id);
+        if (next?.code) {
+          const slug = TAB_SLUGS[activeTab] ?? 'overview';
+          router.push(`/${next.code}/${slug}`);
+        }
+      }}
       onCreateProject={handleCreateProject}
       onDeleteProject={handleDeleteProject}
       profile={profile}
@@ -551,11 +623,12 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       }}
       headerAction={
         <div className="flex items-center gap-2">
-          {(activeTab === 'overview' ||
+          {(activeTab === 'panel' ||
             activeTab === 'matrix' ||
             activeTab === 'contracts' ||
             activeTab === 'procurement' ||
-            activeTab === 'agenda') && (
+            activeTab === 'agenda' ||
+            activeTab === 'agency') && (
             <div className="relative hidden sm:block">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
               <input
@@ -563,7 +636,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
                 value={headerSearch}
                 onChange={(e) => setHeaderSearch(e.target.value)}
                 placeholder={
-                  activeTab === 'overview'
+                  activeTab === 'panel'
                     ? 'Blok ara...'
                     : activeTab === 'matrix'
                     ? 'İmalat kalemi ara...'
@@ -571,6 +644,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
                     ? 'Taşeron, kapsam ara...'
                     : activeTab === 'procurement'
                     ? 'Talep no, başlık, kalem ara...'
+                    : activeTab === 'agency'
+                    ? 'Üye, pozisyon, rol ara...'
                     : 'Günlük iş, malzeme ara...'
                 }
                 className="h-8 w-48 lg:w-56 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
@@ -606,6 +681,12 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
               Günlük Ekle
             </Button>
           )}
+          {activeTab === 'agency' && (
+            <Button variant="default" size="sm" onClick={() => setAddAgencyModalOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Üye Ekle
+            </Button>
+          )}
         </div>
       }
     >
@@ -625,7 +706,7 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
         </div>
       )}
 
-      {activeTab === 'overview' && (
+      {activeTab === 'panel' && (
         <KpiGrid
           overall={overall}
           overallSubtitle="Ağırlıklı ortalama"
@@ -637,6 +718,29 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
       )}
 
       {activeTab === 'overview' && (
+        <ProjectOverviewDiary
+          projectId={projectId}
+          projectName={activeProject?.name ?? 'Proje'}
+          overallProgress={overall}
+          blockStats={blockStats}
+        />
+      )}
+
+      {activeTab === 'tasks' && (
+        <TasksView
+          projectId={projectId}
+          blocks={blocks}
+          defaultAssignee={profile.full_name || profile.email}
+        />
+      )}
+
+      {activeTab === 'support' && (
+        <SupportTicketsView projectId={projectId} profile={profile} />
+      )}
+
+      {activeTab === 'planner' && <FloorPlannerView projectId={projectId} />}
+
+      {activeTab === 'panel' && (
         <BlockOverview
           blockStats={
             headerSearch.trim()
@@ -649,7 +753,8 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           onSaveBlockNotes={handleSaveBlockNotes}
           onGoToMatrix={(id) => {
             selectBlock(id);
-            router.push('/matris');
+            const code = activeProject?.code ?? projectCode;
+            router.push(code ? `/${code}/matris` : '/matris');
           }}
         />
       )}
@@ -718,6 +823,17 @@ function DashboardContent({ activeTab, profile }: { activeTab: DashboardTab; pro
           searchQuery={headerSearch}
           addModalOpen={addAgendaModalOpen}
           onCloseAddModal={() => setAddAgendaModalOpen(false)}
+        />
+      )}
+
+      {activeTab === 'agency' && (
+        <AgencyManagementView
+          project={activeProject}
+          blocks={blocks}
+          profile={profile}
+          searchQuery={headerSearch}
+          addModalOpen={addAgencyModalOpen}
+          onCloseAddModal={() => setAddAgencyModalOpen(false)}
         />
       )}
     </AppShell>

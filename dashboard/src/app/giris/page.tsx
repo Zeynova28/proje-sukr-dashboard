@@ -15,7 +15,8 @@ function AuthForm() {
   const initialMode = params.get('mode') === 'register' ? 'register' : 'login';
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,10 +33,17 @@ function AuthForm() {
         if (error) throw error;
         router.replace('/overview');
       } else {
+        const combinedName = `${firstName.trim()} ${lastName.trim()}`.trim();
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { full_name: fullName.trim() } },
+          options: {
+            data: {
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+              full_name: combinedName,
+            },
+          },
         });
         if (error) throw error;
 
@@ -108,18 +116,33 @@ function AuthForm() {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
           {mode === 'register' && (
-            <div>
-              <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
-                Ad Soyad
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Örn: Ahmet Yılmaz"
-                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-              />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                  Ad
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Örn: Ahmet"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                  Soyad
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Örn: Yılmaz"
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                />
+              </div>
             </div>
           )}
 

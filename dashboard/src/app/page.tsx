@@ -1,160 +1,33 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   ArrowRight01Icon,
   Building01Icon,
-  Calendar01Icon,
   CheckmarkBadge01Icon,
-  File01Icon,
-  HardHatIcon,
-  Layers01Icon,
   SparklesIcon,
 } from '@hugeicons/core-free-icons';
-import { supabase } from '@/lib/supabase';
 import { Widget, WidgetHeader } from '@/components/ui/widget';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { ProgressBar } from '@/components/ui/progress-bar';
-
-const FEATURES = [
-  {
-    icon: Building01Icon,
-    tint: 'blue' as const,
-    title: 'Blok Bazlı İlerleme',
-    sub: 'Anlık şantiye özeti',
-    desc: 'Her blok için devam eden ve planlanan işleri kartlarda takip edin, ilerlemeyi tek bakışta görün.',
-  },
-  {
-    icon: Layers01Icon,
-    tint: 'amber' as const,
-    title: 'Blok × Kat Matrisi',
-    sub: 'Kaba, İnce, Mekanik, Elektrik',
-    desc: 'Kat ve imalat bazlı işaretleme ile %30 / %35 / %20 / %15 ağırlıklı gerçek ilerleme hesaplayın.',
-  },
-  {
-    icon: File01Icon,
-    tint: 'purple' as const,
-    title: 'Sözleşmeler & Taşeronlar',
-    sub: 'İrtibat ve kapsam yönetimi',
-    desc: 'Yapılan ve kalan taşeron sözleşmelerini, irtibat numaralarını tek tıkla güncelleyin.',
-  },
-  {
-    icon: Calendar01Icon,
-    tint: 'green' as const,
-    title: 'Haftalık Karşılaştırma',
-    sub: 'Dönemsel fark analizi',
-    desc: 'Önceki haftalara göre blok bazlı ilerleme farklarını ve hız trendini otomatik izleyin.',
-  },
-];
-
-const PLANS = [
-  {
-    name: 'Başlangıç',
-    price: '₺0',
-    period: '/ay',
-    badge: 'Ücretsiz',
-    variant: 'secondary' as const,
-    highlight: false,
-    desc: 'Sistemi incelemek ve hesap oluşturmak için.',
-    items: ['Landing & hesap oluşturma', 'Plan yükseltme talebi', 'Dashboard erişimi kapalı'],
-    cta: 'Ücretsiz Kayıt Ol',
-    href: '/giris?mode=register',
-  },
-  {
-    name: 'Pro',
-    price: '₺1.490',
-    period: '/ay',
-    badge: 'Önerilen',
-    variant: 'success' as const,
-    highlight: true,
-    desc: 'Aktif şantiyeler ve mühendislik ekipleri için tam erişim.',
-    items: [
-      'Sınırsız proje & blok takibi',
-      'Blok × Kat imalat matrisi',
-      'Sözleşme & taşeron yönetimi',
-      'Haftalık ilerleme karşılaştırması',
-    ],
-    cta: 'Pro Plan ile Başla',
-    href: '/giris?mode=register&plan=pro',
-  },
-  {
-    name: 'Kurumsal',
-    price: '₺3.990',
-    period: '/ay',
-    badge: 'Çoklu Şantiye',
-    variant: 'default' as const,
-    highlight: false,
-    desc: 'Büyük ölçekli inşaat firmaları ve çoklu şantiye merkezleri.',
-    items: [
-      'Pro plandaki tüm özellikler',
-      'Çoklu yönetici & ekip erişimi',
-      'Öncelikli destek ve kurulum',
-      'Özel şablon & raporlama',
-    ],
-    cta: 'Kurumsal Başvuru',
-    href: '/giris?mode=register&plan=enterprise',
-  },
-];
+import { ERP_MODULES } from '@/lib/erpModules';
+import {
+  LANDING_FEATURES,
+  LANDING_PLANS,
+  LandingFooter,
+  LandingHeader,
+  useLandingAuth,
+} from '@/components/landing/LandingShell';
 
 export default function LandingPage() {
-  const [loggedIn, setLoggedIn] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setLoggedIn(Boolean(data.session?.user));
-    });
-  }, []);
+  const loggedIn = useLandingAuth();
 
   return (
     <div className="min-h-screen bg-[#fafafa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50">
-      {/* Üst Menü */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900">
-              <HugeiconsIcon icon={HardHatIcon} size={16} />
-            </div>
-            <span className="text-sm font-semibold tracking-tight">Şantiye Paneli</span>
-          </div>
-
-          <nav className="hidden items-center gap-6 text-xs font-medium text-zinc-600 dark:text-zinc-400 md:flex">
-            <a href="#ozellikler" className="hover:text-zinc-950 dark:hover:text-zinc-100">
-              Özellikler
-            </a>
-            <a href="#planlar" className="hover:text-zinc-950 dark:hover:text-zinc-100">
-              Planlar
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {loggedIn ? (
-              <Link href="/overview">
-                <Button variant="default" size="sm">
-                  Panele Git
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/giris">
-                  <Button variant="ghost" size="sm">
-                    Giriş Yap
-                  </Button>
-                </Link>
-                <Link href="/giris?mode=register">
-                  <Button variant="default" size="sm">
-                    Kayıt Ol
-                  </Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <LandingHeader />
 
       {/* Hero Bölümü */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
@@ -179,11 +52,11 @@ export default function LandingPage() {
                   <HugeiconsIcon icon={ArrowRight01Icon} size={15} />
                 </Button>
               </Link>
-              <a href="#planlar">
+              <Link href="/planlar">
                 <Button variant="outline" size="md">
                   Planları İncele
                 </Button>
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -239,18 +112,23 @@ export default function LandingPage() {
       </section>
 
       {/* Özellikler */}
-      <section id="ozellikler" className="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 py-14 sm:py-18">
+      <section className="border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 py-14 sm:py-18">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mb-8 max-w-xl">
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
-              Şantiye yönetimi için ihtiyacınız olan her modül
-            </h2>
-            <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
-              Masaüstünde tam kontrol, sahada mobil uyumlu hızlı kullanım.
-            </p>
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-xl">
+              <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+                Şantiye yönetimi için ihtiyacınız olan her modül
+              </h2>
+              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
+                Masaüstünde tam kontrol, sahada mobil uyumlu hızlı kullanım.
+              </p>
+            </div>
+            <Link href="/ozellikler" className="text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:underline">
+              Tüm özellikleri gör →
+            </Link>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map((f, idx) => (
+            {LANDING_FEATURES.map((f, idx) => (
               <Widget key={f.title} index={idx}>
                 <WidgetHeader
                   icon={<HugeiconsIcon icon={f.icon} size={15} />}
@@ -264,20 +142,52 @@ export default function LandingPage() {
               </Widget>
             ))}
           </div>
+
+          {/* 12 İnşaat ERP Modülü Vitrini */}
+          <div className="mt-14 pt-12 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="mb-8 max-w-2xl">
+              <Badge variant="default" className="mb-3">
+                12 Entegre Birim Modülü
+              </Badge>
+              <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+                Firmanın her birimi için ayrı ekran, tek ortak kayıt
+              </h2>
+              <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
+                İhtiyacınız olan modüllerle başlayın, büyüdükçe açın. Hepsi aynı projeyi, aynı pozu ve aynı maliyet merkezini kullanır.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {ERP_MODULES.map((mod, idx) => (
+                <Link key={mod.key} href={`/moduller/${mod.key}`} className="block">
+                  <Widget index={idx} pressable label={mod.title} className="h-full">
+                    <WidgetHeader
+                      icon={<HugeiconsIcon icon={mod.icon} size={15} />}
+                      title={mod.title}
+                      subtitle={mod.subtitle}
+                      tint={mod.tint}
+                    />
+                    <p className="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                      {mod.shortDesc}
+                    </p>
+                  </Widget>
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Fiyatlandırma / Planlar */}
-      <section id="planlar" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <div className="mb-10 text-center">
           <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Planlar & Abonelik</h2>
           <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 sm:text-sm">
-            Dashboard erişimi aktif ücretli plana (Pro veya Kurumsal) sahip kullanıcılar içindir.
+            Dashboard erişimi aktif ücretli plana (Bireysel veya Takım) sahip kullanıcılar içindir.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {PLANS.map((plan, idx) => (
+          {LANDING_PLANS.map((plan, idx) => (
             <Widget
               key={plan.name}
               index={idx}
@@ -318,9 +228,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 py-6 text-center text-xs text-zinc-500">
-        © 2026 Şantiye Yönetim Paneli — Tüm hakları saklıdır.
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

@@ -59,8 +59,8 @@ export function AppShell({
 
   return (
     <div
-      className={`min-h-screen bg-[#fafafa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 transition-[padding] duration-300 ${
-        collapsed ? 'lg:pl-[72px]' : 'lg:pl-52'
+      className={`min-h-screen bg-[#f4f6fa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 transition-[padding] duration-300 ${
+        collapsed ? 'lg:pl-[64px]' : 'lg:pl-48'
       }`}
     >
       <Sidebar
@@ -86,9 +86,13 @@ export function AppShell({
         dark={dark}
         onToggleDark={toggleDark}
         onOpenSidebar={() => setSidebarOpen(true)}
+        projects={projects}
+        projectId={projectId}
+        onSelectProject={onSelectProject}
+        profile={profile}
         headerAction={headerAction}
       />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">{children}</main>
     </div>
   );
 }

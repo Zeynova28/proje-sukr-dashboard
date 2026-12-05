@@ -27,6 +27,7 @@ export async function fetchAll<T>(table: string, projectId: string, order = 'id'
 
 export interface Project {
   id: string;
+  code: string;
   name: string;
   description: string | null;
   location: string | null;
@@ -95,12 +96,176 @@ export interface WeeklySnapshot {
   block_breakdown: Record<string, number>;
 }
 
+export type UserRole = 'admin' | 'user';
+export type CustomerRole = 'muteahhit' | 'sef' | 'isci';
+export type UserPlan = 'free' | 'individual' | 'team' | 'pro' | 'enterprise';
+
 export interface Profile {
   id: string;
   email: string;
+  first_name?: string | null;
+  last_name?: string | null;
   full_name: string | null;
-  role: 'user' | 'admin';
-  plan: 'free' | 'pro' | 'enterprise';
+  company?: string | null;
+  position?: string | null;
+  role: UserRole;
+  customer_role?: CustomerRole | null;
+  plan: UserPlan;
   plan_status: 'inactive' | 'active';
+  team_leader_id?: string | null;
+  assigned_project_ids?: string[] | null;
+  created_at: string;
+}
+
+
+export interface DiaryWorkEntry {
+  id: string;
+  name: string;
+  quantity: number | string;
+  unit: string;
+  progress: number;
+  note?: string;
+}
+
+export interface DiaryMaterialEntry {
+  id: string;
+  name: string;
+  quantity: number | string;
+  unit: string;
+  note?: string;
+}
+
+export interface DiaryIssueEntry {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface DiaryMeasureEntry {
+  id: string;
+  text: string;
+}
+
+export interface DiaryHighlightEntry {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface DiaryAttachmentEntry {
+  id: string;
+  category: 'photo' | 'report' | 'document';
+  title: string;
+  url: string;
+}
+
+export interface SiteDiary {
+  id: string;
+  project_id: string;
+  diary_date: string;
+  weather: string;
+  temperature: number;
+  tech_count: number;
+  master_count: number;
+  worker_count: number;
+  other_count: number;
+  prev_total_count: number;
+  concrete_volume: number;
+  notes: string;
+  works: DiaryWorkEntry[];
+  materials: DiaryMaterialEntry[];
+  issues: DiaryIssueEntry[];
+  measures: DiaryMeasureEntry[];
+  highlights: DiaryHighlightEntry[];
+  attachments: DiaryAttachmentEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+
+export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export interface ProjectTask {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignee: string;
+  block_name: string;
+  due_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+
+export interface TicketComment {
+  id: string;
+  author: string;
+  message: string;
+  created_at: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  project_id: string;
+  ticket_no: string;
+  subject: string;
+  category: string;
+  priority: TaskPriority;
+  status: TicketStatus;
+  requester_name: string;
+  requester_email: string;
+  description: string;
+  comments: TicketComment[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type FloorElementType = 'room' | 'wall' | 'door' | 'window' | 'column' | 'label';
+
+export interface FloorPlanElement {
+  id: string;
+  type: FloorElementType;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  x2?: number;
+  y2?: number;
+  color: string;
+  rotation?: number;
+}
+
+export interface FloorPlan {
+  id: string;
+  project_id: string;
+  name: string;
+  floor_name: string;
+  width_m: number;
+  height_m: number;
+  elements: FloorPlanElement[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ModuleRecord {
+  id: string;
+  project_id: string;
+  module_key: string;
+  code: string | null;
+  title: string;
+  party_name: string | null;
+  category: string | null;
+  quantity: number;
+  unit: string | null;
+  amount: number;
+  status: string;
+  record_date: string | null;
+  notes: string | null;
   created_at: string;
 }

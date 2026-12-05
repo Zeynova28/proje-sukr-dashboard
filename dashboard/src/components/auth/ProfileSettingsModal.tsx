@@ -16,6 +16,13 @@ interface ProfileSettingsModalProps {
   onProfileUpdated?: (next: Profile) => void;
 }
 
+function splitNameParts(fullName: string | null | undefined): { first: string; last: string } {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first: '', last: '' };
+  if (parts.length === 1) return { first: parts[0], last: '' };
+  return { first: parts.slice(0, -1).join(' '), last: parts[parts.length - 1] };
+}
+
 export function ProfileSettingsModal({
   open,
   onClose,
@@ -24,7 +31,9 @@ export function ProfileSettingsModal({
   onToggleDark,
   onProfileUpdated,
 }: ProfileSettingsModalProps) {
-  const [fullName, setFullName] = useState(profile.full_name ?? '');
+  const initialParts = splitNameParts(profile.full_name);
+  const [firstName, setFirstName] = useState(profile.first_name ?? initialParts.first);
+  const [lastName, setLastName] = useState(profile.last_name ?? initialParts.last);
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -34,16 +43,24 @@ export function ProfileSettingsModal({
     setSaving(true);
     setMsg(null);
     try {
-      const trimmedName = fullName.trim();
-      if (trimmedName && trimmedName !== (profile.full_name ?? '')) {
+      const f = firstName.trim();
+      const l = lastName.trim();
+      const combined = `${f} ${l}`.trim();
+
+      if (combined && combined !== (profile.full_name ?? '')) {
         const { data, error } = await supabase
           .from('profiles')
-          .update({ full_name: trimmedName })
+          .update({ full_name: combined })
           .eq('id', profile.id)
           .select()
           .single();
         if (error) throw error;
-        if (data) onProfileUpdated?.(data as Profile);
+        await supabase.auth.updateUser({
+          data: { first_name: f, last_name: l, full_name: combined },
+        });
+        if (data) {
+          onProfileUpdated?.({ ...(data as Profile), first_name: f, last_name: l });
+        }
       }
 
       if (newPassword.trim()) {
@@ -125,18 +142,34 @@ export function ProfileSettingsModal({
                 </Badge>
               </div>
 
-              <div>
-                <label className="mb-1 flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
-                  <User className="h-3.5 w-3.5 text-zinc-400" />
-                  Ad Soyad
-                </label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Adınız ve soyadınız"
-                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
-                />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
+                    <User className="h-3.5 w-3.5 text-zinc-400" />
+                    Ad
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder="Adınız"
+                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                    Soyad
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder="Soyadınız"
+                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
+                  />
+                </div>
               </div>
 
               <div>

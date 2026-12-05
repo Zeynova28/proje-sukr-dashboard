@@ -218,12 +218,13 @@ function OverviewContent({ profile }: { profile: Profile }) {
     return () => clearTimeout(id);
   }, [loadProjects]);
 
-  const openProject = (projectId: string) => {
+  const openProject = (projectId: string, projectCode?: string) => {
     if (typeof window !== 'undefined') {
       window.sessionStorage.setItem(STORAGE_PROJECT_KEY, projectId);
       window.sessionStorage.removeItem(STORAGE_BLOCK_KEY);
     }
-    router.push('/panel');
+    const code = projectCode ?? projects.find((p) => p.id === projectId)?.code;
+    router.push(code ? `/${code}/overview` : '/panel');
   };
 
   const handleCreateProject = async () => {
@@ -241,7 +242,12 @@ function OverviewContent({ profile }: { profile: Profile }) {
         notes: [],
         snapshots: [],
       });
-      openProject(id);
+      const { data: createdRow } = await supabase
+        .from('projects')
+        .select('code')
+        .eq('id', id)
+        .maybeSingle();
+      openProject(id, createdRow?.code);
     } catch (err) {
       setStatusMsg(`Hata: ${(err as Error).message}`);
       setLoading(false);
@@ -348,6 +354,22 @@ function OverviewContent({ profile }: { profile: Profile }) {
     });
   }, [projects, metaMap, showHidden, statusFilter, searchQuery]);
 
+  const displayName = useMemo(() => {
+    const combined = [currentProfile.first_name, currentProfile.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    return combined || currentProfile.full_name?.trim() || currentProfile.email.split('@')[0];
+  }, [currentProfile]);
+
+  const roleLabel = useMemo(() => {
+    if (currentProfile.role === 'admin') return 'Admin';
+    if (currentProfile.customer_role === 'muteahhit') return 'Müteahhit';
+    if (currentProfile.customer_role === 'sef') return 'Şef';
+    if (currentProfile.customer_role === 'isci') return 'İşçi';
+    return 'Kullanıcı';
+  }, [currentProfile]);
+
   return (
     <div className="min-h-screen bg-[#fafafa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50">
       <input
@@ -358,7 +380,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
         onChange={(e) => void handleCoverFile(e)}
       />
 
-      <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs">
@@ -367,7 +389,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
             <div className="min-w-0 leading-tight">
               <div className="truncate text-sm font-semibold tracking-tight">Şantiye Yönetim Sistemi</div>
               <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                Aktif Projeler · Modülleri açmak için proje seçin
+                Proje Portföyü · Modülleri açmak için proje seçin
               </div>
             </div>
           </div>
@@ -380,13 +402,9 @@ function OverviewContent({ profile }: { profile: Profile }) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Proje ara..."
-                className="h-8 w-44 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                className="h-8 w-48 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
               />
             </div>
-            <Button variant="default" size="sm" onClick={handleCreateProject}>
-              <HugeiconsIcon icon={Add01Icon} size={14} />
-              Yeni Proje
-            </Button>
             {currentProfile.role === 'admin' && (
               <Link href="/admin" title="Admin Paneli">
                 <Button variant="outline" size="icon" aria-label="Admin Paneli">
@@ -433,18 +451,54 @@ function OverviewContent({ profile }: { profile: Profile }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {statusMsg && (
           <div className="flex items-center justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs">
             <span>{statusMsg}</span>
-            <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900">
+            <button onClick={() => setStatusMsg(null)} className="text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
               Kapat
             </button>
           </div>
         )}
 
+        {/* Hoş Geldiniz & Yeni Proje Başlık Alanı */}
+        <section className="relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xs">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/15" />
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="default" className="bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+                  {roleLabel}
+                </Badge>
+                {currentProfile.company && (
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    {currentProfile.company}
+                  </span>
+                )}
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+                Hoş geldiniz, {displayName}
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                Aktif şantiyelerinizi yönetin, ilerleme ve maliyet metriklerini inceleyin veya yeni bir proje başlatın.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2.5">
+              <Button
+                variant="default"
+                onClick={handleCreateProject}
+                className="h-10 rounded-xl px-4 text-xs font-semibold shadow-sm"
+              >
+                <HugeiconsIcon icon={Add01Icon} size={16} />
+                Yeni Proje
+              </Button>
+            </div>
+          </div>
+        </section>
+
         {/* Genel Proje Metrikleri */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <Widget index={0} className="!p-4">
             <WidgetHeader
               icon={<HugeiconsIcon icon={HardHatIcon} size={15} />}
@@ -452,7 +506,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
               subtitle={`${stats.active} aktif · ${stats.inactive} pasif${stats.hidden ? ` · ${stats.hidden} gizli` : ''}`}
               tint="blue"
               extra={
-                <span className="text-xl font-bold">
+                <span className="text-2xl font-bold tracking-tight">
                   <AnimatedNumber value={stats.total} />
                 </span>
               }
@@ -465,7 +519,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
               subtitle="Tüm projelerdeki aktif yapılar"
               tint="green"
               extra={
-                <span className="text-xl font-bold">
+                <span className="text-2xl font-bold tracking-tight">
                   <AnimatedNumber value={stats.totalBlocks} />
                 </span>
               }
@@ -478,7 +532,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
               subtitle="Tüm projelerdeki taşeronlar"
               tint="purple"
               extra={
-                <span className="text-xl font-bold">
+                <span className="text-2xl font-bold tracking-tight">
                   <AnimatedNumber value={stats.totalContracts} />
                 </span>
               }
@@ -486,8 +540,8 @@ function OverviewContent({ profile }: { profile: Profile }) {
           </Widget>
         </div>
 
-        {/* Filtre Çubuğu */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Filtre & Mobil Arama Çubuğu */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-xs">
             {(
               [
@@ -500,10 +554,10 @@ function OverviewContent({ profile }: { profile: Profile }) {
                 key={f.id}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`rounded-full px-3 py-1 font-medium transition-colors cursor-pointer ${
+                className={`rounded-full px-3.5 py-1.5 font-medium transition-colors cursor-pointer ${
                   statusFilter === f.id
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
+                    : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
                 {f.label}
@@ -511,16 +565,29 @@ function OverviewContent({ profile }: { profile: Profile }) {
             ))}
           </div>
 
-          {stats.hidden > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowHidden((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 cursor-pointer"
-            >
-              {showHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {showHidden ? 'Gizlenenleri Gizle' : `Gizlenenleri Göster (${stats.hidden})`}
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            <div className="relative sm:hidden">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Proje ara..."
+                className="h-8 w-40 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              />
+            </div>
+
+            {stats.hidden > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHidden((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                {showHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                {showHidden ? 'Gizlenenleri Gizle' : `Gizlenenleri Göster (${stats.hidden})`}
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
@@ -545,7 +612,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
               const isHidden = Boolean(meta.hidden);
 
               return (
-                <div key={p.id} onClick={() => openProject(p.id)} className="cursor-pointer">
+                <div key={p.id} onClick={() => openProject(p.id, p.code)} className="cursor-pointer">
                 <Widget
                   index={idx}
                   className={`group relative flex flex-col overflow-hidden !p-0 ${
