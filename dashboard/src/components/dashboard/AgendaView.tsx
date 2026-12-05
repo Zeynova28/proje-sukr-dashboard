@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Layers,
   ListChecks,
+  Lock,
   Package,
   PauseCircle,
   Pencil,
@@ -80,6 +81,14 @@ function toDateKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function isDayLocked(dateKey: string, hasSavedEntry: boolean): boolean {
+  if (!hasSavedEntry) return false;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const lockAt = new Date(y, m - 1, d + 1, 3, 0, 0, 0);
+  return Date.now() >= lockAt.getTime();
 }
 
 function emptyEntry(dateKey: string): DailyAgendaEntry {
@@ -224,6 +233,10 @@ export function AgendaView({ project }: { project: Project | undefined }) {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDate) return;
+    if (isDayLocked(selectedDate, Boolean(entries[selectedDate]))) {
+      setErrorMsg('Bu günün kaydı saat 03:00 itibarıyla kilitlenmiştir; düzenleme yapılamaz.');
+      return;
+    }
     const next = {
       ...entries,
       [selectedDate]: { ...form, date: selectedDate, updatedAt: new Date().toISOString() },
@@ -233,11 +246,16 @@ export function AgendaView({ project }: { project: Project | undefined }) {
 
   const handleDeleteDay = () => {
     if (!selectedDate) return;
+    if (isDayLocked(selectedDate, Boolean(entries[selectedDate]))) return;
     if (!confirm(`${selectedDate} tarihli günlük ajanda kaydı silinsin mi?`)) return;
     const next = { ...entries };
     delete next[selectedDate];
     if (persistEntries(next)) setSelectedDate(null);
   };
+
+  const selectedLocked = selectedDate
+    ? isDayLocked(selectedDate, Boolean(entries[selectedDate]))
+    : false;
 
   const addCustomField = () => {
     setForm((prev) => ({
@@ -331,6 +349,7 @@ export function AgendaView({ project }: { project: Project | undefined }) {
             }
             const entry = entries[cell.dateKey];
             const isToday = cell.dateKey === todayKey;
+            const locked = isDayLocked(cell.dateKey, Boolean(entry));
 
             return (
               <button
@@ -351,7 +370,11 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                   >
                     {cell.dayNum}
                   </span>
-                  {entry && <span className="h-2 w-2 rounded-full bg-emerald-500" title="Kayıt mevcut" />}
+                  {locked ? (
+                    <Lock className="h-3 w-3 text-amber-600 dark:text-amber-400" aria-label="Kilitli kayıt" />
+                  ) : entry ? (
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" title="Kayıt mevcut" />
+                  ) : null}
                 </div>
 
                 {entry ? (
@@ -426,12 +449,21 @@ export function AgendaView({ project }: { project: Project | undefined }) {
               {/* İçerik Formu */}
               <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-hidden">
                 <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+                  {selectedLocked && (
+                    <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                      <Lock className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        Bu günün kaydı ertesi gün saat <strong>03:00</strong> itibarıyla kilitlenmiştir. Görüntüleyebilirsiniz ancak düzenleme veya silme yapılamaz.
+                      </span>
+                    </div>
+                  )}
                   {errorMsg && (
                     <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
                       {errorMsg}
                     </div>
                   )}
 
+                  <fieldset disabled={selectedLocked} className="space-y-3 disabled:opacity-80">
                   {/* 1. Genel Bilgiler */}
                   <SectionBox icon={<ClipboardList className="h-3.5 w-3.5" />} title="Genel Bilgiler">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -795,11 +827,16 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                       </div>
                     )}
                   </SectionBox>
+                  </fieldset>
                 </div>
 
                 {/* Alt İşlem Çubuğu */}
                 <div className="flex items-center justify-between border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3">
-                  {entries[selectedDate] ? (
+                  {selectedLocked ? (
+                    <Badge variant="warning">
+                      <Lock className="h-3 w-3" /> Kilitli (03:00)
+                    </Badge>
+                  ) : entries[selectedDate] ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -815,17 +852,19 @@ export function AgendaView({ project }: { project: Project | undefined }) {
                   )}
                   <div className="flex items-center gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={() => setSelectedDate(null)}>
-                      İptal
+                      {selectedLocked ? 'Kapat' : 'İptal'}
                     </Button>
-                    <Button
-                      type="submit"
-                      variant="default"
-                      size="sm"
-                      className="bg-[#1e3a5f] text-white hover:bg-[#162d4a] dark:bg-zinc-100 dark:text-zinc-900"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Kaydet
-                    </Button>
+                    {!selectedLocked && (
+                      <Button
+                        type="submit"
+                        variant="default"
+                        size="sm"
+                        className="bg-[#1e3a5f] text-white hover:bg-[#162d4a] dark:bg-zinc-100 dark:text-zinc-900"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Kaydet
+                      </Button>
+                    )}
                   </div>
                 </div>
               </form>
