@@ -711,12 +711,12 @@ export function AdminSettingsHub({
   store: AdminModulesStore;
   updateStore: (fn: (p: AdminModulesStore) => AdminModulesStore) => void;
   onSaveConfig: () => void;
-  activeSubTab?: 'identity' | 'mode' | 'stripe';
-  onSubTabChange?: (next: 'identity' | 'mode' | 'stripe') => void;
+  activeSubTab?: 'identity' | 'imprint' | 'mode' | 'stripe';
+  onSubTabChange?: (next: 'identity' | 'imprint' | 'mode' | 'stripe') => void;
 }) {
-  const [localSubTab, setLocalSubTab] = useState<'identity' | 'mode' | 'stripe'>('identity');
+  const [localSubTab, setLocalSubTab] = useState<'identity' | 'imprint' | 'mode' | 'stripe'>('identity');
   const subTab = activeSubTab ?? localSubTab;
-  const setSubTab = (next: 'identity' | 'mode' | 'stripe') => {
+  const setSubTab = (next: 'identity' | 'imprint' | 'mode' | 'stripe') => {
     setLocalSubTab(next);
     onSubTabChange?.(next);
   };
@@ -724,10 +724,11 @@ export function AdminSettingsHub({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-2">
-        <div className="flex items-center gap-1 text-xs">
+        <div className="flex flex-wrap items-center gap-1 text-xs">
           {(
             [
               { id: 'identity', label: 'Site Kimliği (Identity)', icon: Globe },
+              { id: 'imprint', label: 'Şirket Künyesi', icon: Building2 },
               { id: 'mode', label: 'Bakım Modu (Mode)', icon: ShieldCheck },
               { id: 'stripe', label: 'Ödeme & Stripe', icon: CreditCard },
             ] as const
@@ -821,6 +822,53 @@ export function AdminSettingsHub({
 
           <AdminSiteLogoPanel config={config} setConfig={setConfig} />
         </div>
+      )}
+
+      {subTab === 'imprint' && (
+        <Card className="p-5 space-y-4 text-xs">
+          <div className="border-b border-zinc-100 dark:border-zinc-800 pb-3">
+            <h3 className="text-sm font-semibold">Resmi Şirket Künyesi (Impressum)</h3>
+            <p className="text-[11px] text-zinc-500">
+              Bu bilgiler <code className="font-mono">/kunye</code> sayfasında, yasal politikalarda ve site altbilgisinde (footer) otomatik kullanılır.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {(
+              [
+                ['brandName', 'Marka / Platform Adı'],
+                ['companyName', 'Resmi Ticari Unvan'],
+                ['legalForm', 'Hukuki Statü (A.Ş. / Ltd. Şti.)'],
+                ['mersisNo', 'MERSİS Numarası'],
+                ['tradeRegistryNo', 'Ticaret Sicil Kaydı'],
+                ['taxOffice', 'Vergi Dairesi'],
+                ['taxNumber', 'Vergi Kimlik No (VKN)'],
+                ['email', 'Resmi E-posta'],
+                ['kepAddress', 'KEP Adresi'],
+                ['phone', 'Telefon'],
+                ['website', 'Web Sitesi'],
+                ['responsiblePerson', 'Yasal Temsilci / Sorumlu Birim'],
+                ['address', 'Merkez Adres'],
+                ['cityCountry', 'İlçe / Şehir / Ülke'],
+                ['workingHours', 'Çalışma Saatleri'],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key}>
+                <label className="mb-1 block font-medium">{label}</label>
+                <input
+                  type="text"
+                  value={config.imprint[key]}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      imprint: { ...prev.imprint, [key]: e.target.value },
+                    }))
+                  }
+                  className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
+                />
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
 
       {subTab === 'mode' && (

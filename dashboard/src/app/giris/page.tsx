@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useState } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -65,24 +66,38 @@ function AuthForm() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#fafafa] dark:bg-zinc-950 p-4">
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-zinc-950 p-4">
+      {/* Arka Plan Görseli */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <Image
+          src="/images/auth-bg.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-zinc-950/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/55 via-transparent to-zinc-950/35" />
+      </div>
+
       <div className="mb-6 flex w-full max-w-md items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-100"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-black/30 px-2.5 py-1.5 text-xs font-medium text-zinc-100 backdrop-blur-sm transition-colors hover:bg-black/45 hover:text-white"
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
           Ana Sayfa
         </Link>
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900">
-            <HugeiconsIcon icon={HardHatIcon} size={14} />
+        <div className="flex items-center gap-2 rounded-lg bg-black/30 px-2.5 py-1.5 text-white backdrop-blur-sm">
+          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-zinc-900">
+            <HugeiconsIcon icon={HardHatIcon} size={13} />
           </div>
           <span className="text-xs font-semibold">Şantiye Paneli</span>
         </div>
       </div>
 
-      <Widget className="w-full max-w-md">
+      <Widget className="w-full max-w-md bg-white/70! dark:bg-zinc-900/65! backdrop-blur-xl ring-white/40! dark:ring-white/15! shadow-2xl">
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 p-1">
           <button
             type="button"

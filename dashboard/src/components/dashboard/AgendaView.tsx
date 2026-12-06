@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  Bell,
   Calendar,
   CalendarDays,
   Camera,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Circle,
   Clock,
   FileText,
   HardHat,
@@ -48,7 +51,18 @@ export interface AgendaPhoto {
 }
 
 export type AgendaWorkUnit = 'm³' | 'm²' | 'mtül' | 'metre' | 'ton' | 'adet';
-type ModalTab = 'general' | 'work' | 'issues' | 'photos';
+type ModalTab = 'general' | 'work' | 'issues' | 'photos' | 'reminders';
+
+export interface AgendaReminder {
+  id: string;
+  title: string;
+  dueDate: string;
+  time?: string;
+  priority: 'normal' | 'urgent';
+  done: boolean;
+  sourceDate?: string;
+  createdAt: string;
+}
 
 export interface DailyAgendaEntry {
   date: string;
@@ -79,7 +93,15 @@ const MODAL_TABS: { id: ModalTab; label: string }[] = [
   { id: 'work', label: 'İmalat & Çalışma' },
   { id: 'issues', label: 'Sorunlar & Ek Notlar' },
   { id: 'photos', label: 'Fotoğraflar' },
+  { id: 'reminders', label: 'Hatırlatıcılar' },
 ];
+
+function addDaysToDateKey(dateKey: string, days: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return dateKey;
+  const dt = new Date(y, m - 1, d + days);
+  return toDateKey(dt);
+}
 
 function toDateKey(d: Date): string {
   const y = d.getFullYear();
@@ -154,16 +176,32 @@ export function AgendaView({
   onCloseAddModal?: () => void;
 }) {
   const storageKey = project ? `proje_sukr_agenda_${project.id}` : 'proje_sukr_agenda_default';
+  const remindersStorageKey = project
+    ? `proje_sukr_agenda_reminders_${project.id}`
+    : 'proje_sukr_agenda_reminders_default';
 
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [entries, setEntries] = useState<Record<string, DailyAgendaEntry>>({});
+  const [reminders, setReminders] = useState<AgendaReminder[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [modalTab, setModalTab] = useState<ModalTab>('general');
   const [form, setForm] = useState<DailyAgendaEntry>(() => emptyEntry(toDateKey(new Date())));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Hatırlatıcı / Gelecek iş ekleme taslakları
+  const [remTitle, setRemTitle] = useState('');
+  const [remDate, setRemDate] = useState(() => addDaysToDateKey(toDateKey(new Date()), 1));
+  const [remTime, setRemTime] = useState('');
+  const [remPriority, setRemPriority] = useState<'normal' | 'urgent'>('normal');
+
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickDate, setQuickDate] = useState(() => addDaysToDateKey(toDateKey(new Date()), 1));
+  const [quickTime, setQuickTime] = useState('');
+  const [quickPriority, setQuickPriority] = useState<'normal' | 'urgent'>('normal');
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -173,9 +211,15 @@ export function AgendaView({
       } catch {
         setEntries({});
       }
+      try {
+        const rawRem = localStorage.getItem(remindersStorageKey);
+        setReminders(rawRem ? (JSON.parse(rawRem) as AgendaReminder[]) : []);
+      } catch {
+        setReminders([]);
+      }
     }, 0);
     return () => clearTimeout(id);
-  }, [storageKey]);
+  }, [storageKey, remindersStorageKey]);
 
   useEffect(() => {
     if (!addModalOpen) return;
@@ -190,6 +234,10 @@ export function AgendaView({
           ? { ...emptyEntry(key), ...existing, workItemName: existing.workItemName ?? '' }
           : emptyEntry(key)
       );
+      setRemTitle('');
+      setRemDate(addDaysToDateKey(key, 1));
+      setRemTime('');
+      setRemPriority('normal');
       onCloseAddModal?.();
     }, 0);
     return () => clearTimeout(id);
@@ -205,6 +253,45 @@ export function AgendaView({
       setErrorMsg('Tarayıcı depolama alanı doldu. Lütfen daha küçük veya daha az fotoğraf yükleyin.');
       return false;
     }
+  };
+
+  const persistReminders = (next: AgendaReminder[]) => {
+    try {
+      localStorage.setItem(remindersStorageKey, JSON.stringify(next));
+      setReminders(next);
+    } catch {
+      setErrorMsg('Hatırlatıcı kaydedilirken tarayıcı depolama hatası oluştu.');
+    }
+  };
+
+  const addReminderItem = (payload: {
+    title: string;
+    dueDate: string;
+    time?: string;
+    priority: 'normal' | 'urgent';
+    sourceDate?: string;
+  }) => {
+    const cleanTitle = payload.title.trim();
+    if (!cleanTitle) return;
+    const item: AgendaReminder = {
+      id: crypto.randomUUID(),
+      title: cleanTitle,
+      dueDate: payload.dueDate || toDateKey(new Date()),
+      time: payload.time?.trim() || undefined,
+      priority: payload.priority,
+      done: false,
+      sourceDate: payload.sourceDate,
+      createdAt: new Date().toISOString(),
+    };
+    persistReminders([item, ...reminders]);
+  };
+
+  const toggleReminderDone = (id: string) => {
+    persistReminders(reminders.map((r) => (r.id === id ? { ...r, done: !r.done } : r)));
+  };
+
+  const deleteReminderItem = (id: string) => {
+    persistReminders(reminders.filter((r) => r.id !== id));
   };
 
   const todayKey = toDateKey(new Date());
@@ -243,6 +330,10 @@ export function AgendaView({
         ? { ...emptyEntry(dateKey), ...existing, workItemName: existing.workItemName ?? '' }
         : emptyEntry(dateKey)
     );
+    setRemTitle('');
+    setRemDate(addDaysToDateKey(dateKey, 1));
+    setRemTime('');
+    setRemPriority('normal');
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -304,8 +395,30 @@ export function AgendaView({
 
   const q = searchQuery.trim().toLowerCase();
 
+  const sortedReminders = useMemo(() => {
+    return [...reminders]
+      .filter((r) => !q || r.title.toLowerCase().includes(q) || r.dueDate.includes(q))
+      .sort((a, b) => {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        return `${a.dueDate} ${a.time ?? ''}`.localeCompare(`${b.dueDate} ${b.time ?? ''}`);
+      });
+  }, [reminders, q]);
+
+  const activeReminderCount = useMemo(
+    () => reminders.filter((r) => !r.done).length,
+    [reminders]
+  );
+
+  const dayRemindersForSelected = useMemo(() => {
+    if (!selectedDate) return [];
+    return reminders.filter(
+      (r) => r.sourceDate === selectedDate || r.dueDate === selectedDate
+    );
+  }, [reminders, selectedDate]);
+
   return (
     <>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
       <Card className="overflow-hidden">
         {/* Takvim Üst Çubuğu */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 py-3">
@@ -396,11 +509,19 @@ export function AgendaView({
                   >
                     {cell.dayNum}
                   </span>
-                  {locked ? (
-                    <Lock className="h-3 w-3 text-amber-600 dark:text-amber-400" aria-label="Kilitli kayıt" />
-                  ) : entry ? (
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" title="Kayıt mevcut" />
-                  ) : null}
+                  <div className="flex items-center gap-1">
+                    {reminders.some((r) => r.dueDate === cell.dateKey && !r.done) && (
+                      <Bell
+                        className="h-3 w-3 text-blue-500"
+                        aria-label="Bu tarihte hatırlatıcı var"
+                      />
+                    )}
+                    {locked ? (
+                      <Lock className="h-3 w-3 text-amber-600 dark:text-amber-400" aria-label="Kilitli kayıt" />
+                    ) : entry ? (
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" title="Kayıt mevcut" />
+                    ) : null}
+                  </div>
                 </div>
 
                 {entry ? (
@@ -431,6 +552,184 @@ export function AgendaView({
           })}
         </div>
       </Card>
+
+      {/* Sağ Kolon: Gelecek İşler & Hatırlatıcılar */}
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Gelecek İşler
+              </h3>
+              <p className="text-[11px] text-zinc-500">
+                {activeReminderCount} bekleyen hatırlatıcı
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={quickAddOpen ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setQuickAddOpen((v) => !v)}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Ekle
+          </Button>
+        </div>
+
+        {quickAddOpen && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!quickTitle.trim()) return;
+              addReminderItem({
+                title: quickTitle,
+                dueDate: quickDate,
+                time: quickTime,
+                priority: quickPriority,
+              });
+              setQuickTitle('');
+              setQuickTime('');
+              setQuickPriority('normal');
+              setQuickAddOpen(false);
+            }}
+            className="space-y-2.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 p-3.5 text-xs"
+          >
+            <input
+              type="text"
+              required
+              autoFocus
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              placeholder="Örn: C blok 3. kat beton dökümü kontrolü..."
+              className="h-8 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="date"
+                value={quickDate}
+                onChange={(e) => setQuickDate(e.target.value)}
+                className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2"
+              />
+              <input
+                type="time"
+                value={quickTime}
+                onChange={(e) => setQuickTime(e.target.value)}
+                className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setQuickPriority('normal')}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                    quickPriority === 'normal'
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                      : 'bg-zinc-200/70 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickPriority('urgent')}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                    quickPriority === 'urgent'
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-zinc-200/70 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                  }`}
+                >
+                  Acil
+                </button>
+              </div>
+              <Button type="submit" size="sm">
+                Kaydet
+              </Button>
+            </div>
+          </form>
+        )}
+
+        <div className="max-h-[560px] divide-y divide-zinc-100 dark:divide-zinc-800/80 overflow-y-auto">
+          {sortedReminders.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-zinc-500">
+              Henüz gelecek iş veya hatırlatıcı yok. Sağ üstteki <strong>Ekle</strong> butonundan ya da günlük eklerken <strong>Hatırlatıcılar</strong> sekmesinden ekleyebilirsiniz.
+            </div>
+          ) : (
+            sortedReminders.map((rem) => {
+              const isOverdue = !rem.done && rem.dueDate < todayKey;
+              return (
+                <div
+                  key={rem.id}
+                  className={`group flex items-start gap-2.5 px-3.5 py-3 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/40 ${
+                    rem.done ? 'opacity-60' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleReminderDone(rem.id)}
+                    className="mt-0.5 shrink-0 text-zinc-400 hover:text-emerald-600 cursor-pointer"
+                    title={rem.done ? 'Tamamlanmadı yap' : 'Tamamlandı işaretle'}
+                  >
+                    {rem.done ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Circle className="h-4 w-4" />
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`text-xs font-medium leading-snug ${
+                        rem.done
+                          ? 'line-through text-zinc-400'
+                          : 'text-zinc-900 dark:text-zinc-100'
+                      }`}
+                    >
+                      {rem.title}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium ${
+                          isOverdue
+                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                      >
+                        <Calendar className="h-2.5 w-2.5" />
+                        {new Date(rem.dueDate + 'T00:00:00').toLocaleDateString('tr-TR', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                        {rem.time ? ` · ${rem.time}` : ''}
+                      </span>
+                      {rem.priority === 'urgent' && (
+                        <span className="rounded bg-rose-600 px-1.5 py-0.5 font-semibold text-white">
+                          Acil
+                        </span>
+                      )}
+                      {rem.sourceDate && (
+                        <span className="text-zinc-400">
+                          ({rem.sourceDate} günlüğünden)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteReminderItem(rem.id)}
+                    className="shrink-0 rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-950/40 cursor-pointer"
+                    title="Sil"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </Card>
+      </div>
 
       {/* Gün Detayı / Şantiye Günlüğü Popup Modalı (Tema Uyumlu & Tablı) */}
       <AnimatePresence>
@@ -482,6 +781,8 @@ export function AgendaView({
                       ? form.photos.length
                       : t.id === 'issues' && form.customFields.length > 0
                       ? form.customFields.length
+                      : t.id === 'reminders' && dayRemindersForSelected.length > 0
+                      ? dayRemindersForSelected.length
                       : null;
                   return (
                     <button
@@ -883,6 +1184,150 @@ export function AgendaView({
                             ))}
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {modalTab === 'reminders' && (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3.5 space-y-3">
+                          <div className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
+                            <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            Gelecek İş / Hatırlatıcı Ekle
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                              Hatırlatıcı Notu / Yapılacak İş
+                            </label>
+                            <input
+                              type="text"
+                              value={remTitle}
+                              onChange={(e) => setRemTitle(e.target.value)}
+                              placeholder="Örn: Yarın sabah demir teslimatı ve numune alımı..."
+                              className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3"
+                            />
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                                Hedef Tarih
+                              </label>
+                              <input
+                                type="date"
+                                value={remDate}
+                                onChange={(e) => setRemDate(e.target.value)}
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                                Saat (Opsiyonel)
+                              </label>
+                              <input
+                                type="time"
+                                value={remTime}
+                                onChange={(e) => setRemTime(e.target.value)}
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                                Öncelik
+                              </label>
+                              <select
+                                value={remPriority}
+                                onChange={(e) =>
+                                  setRemPriority(e.target.value as 'normal' | 'urgent')
+                                }
+                                className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5"
+                              >
+                                <option value="normal">Normal</option>
+                                <option value="urgent">Acil</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div className="flex justify-end">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={!remTitle.trim()}
+                              onClick={() => {
+                                addReminderItem({
+                                  title: remTitle,
+                                  dueDate: remDate,
+                                  time: remTime,
+                                  priority: remPriority,
+                                  sourceDate: selectedDate ?? undefined,
+                                });
+                                setRemTitle('');
+                                setRemTime('');
+                                setRemPriority('normal');
+                              }}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Hatırlatıcı Ekle
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="font-medium text-zinc-700 dark:text-zinc-300">
+                            Bu Günle İlişkili Hatırlatıcılar ({dayRemindersForSelected.length})
+                          </div>
+                          {dayRemindersForSelected.length === 0 ? (
+                            <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-6 text-center text-zinc-500">
+                              Bu gün için eklenmiş hatırlatıcı yok.
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {dayRemindersForSelected.map((rem) => (
+                                <div
+                                  key={rem.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 px-3 py-2"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleReminderDone(rem.id)}
+                                      className="shrink-0 text-zinc-400 hover:text-emerald-600 cursor-pointer"
+                                    >
+                                      {rem.done ? (
+                                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                      ) : (
+                                        <Circle className="h-4 w-4" />
+                                      )}
+                                    </button>
+                                    <div className="min-w-0">
+                                      <div
+                                        className={`truncate font-medium ${
+                                          rem.done ? 'line-through text-zinc-400' : ''
+                                        }`}
+                                      >
+                                        {rem.title}
+                                      </div>
+                                      <div className="text-[10px] text-zinc-500">
+                                        Hedef: {rem.dueDate}
+                                        {rem.time ? ` · ${rem.time}` : ''}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {rem.priority === 'urgent' && (
+                                      <Badge variant="warning">Acil</Badge>
+                                    )}
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={() => deleteReminderItem(rem.id)}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </fieldset>

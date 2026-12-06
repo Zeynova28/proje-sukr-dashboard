@@ -50,3 +50,7 @@ CREATE TABLE IF NOT EXISTS public.floor_plans (
 
 CREATE INDEX IF NOT EXISTS idx_floor_plans_project
   ON public.floor_plans (project_id, created_at ASC);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.project_tasks TO anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.support_tickets TO anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.floor_plans TO anon, authenticated, service_role;

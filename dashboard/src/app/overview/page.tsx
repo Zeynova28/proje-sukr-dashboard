@@ -137,6 +137,12 @@ function OverviewContent({ profile }: { profile: Profile }) {
   const [editHidden, setEditHidden] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectBlocks, setNewProjectBlocks] = useState('A BLOK, B BLOK');
+  const [newProjectColor, setNewProjectColor] = useState<ProjectColorKey>('blue');
+  const [creatingProject, setCreatingProject] = useState(false);
+
   const [showHidden, setShowHidden] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -227,30 +233,47 @@ function OverviewContent({ profile }: { profile: Profile }) {
     router.push(code ? `/${code}/overview` : '/panel');
   };
 
-  const handleCreateProject = async () => {
-    const name = prompt('Yeni proje adını girin:', 'Yeni İnşaat Projesi');
-    if (!name?.trim()) return;
-    setLoading(true);
+  const openCreateModal = () => {
+    setNewProjectName('');
+    setNewProjectBlocks('A BLOK, B BLOK');
+    setNewProjectColor('blue');
+    setCreateOpen(true);
+  };
+
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newProjectName.trim();
+    if (!name) return;
+    setCreatingProject(true);
     try {
       const floors = ['BODRUM KAT', 'ZEMİN KAT', '1.KAT', '2.KAT', 'ÇATI KATI'];
-      const id = await importProject(supabase, name.trim(), {
-        blocks: [
-          { name: 'A BLOK', floors, items: [] },
-          { name: 'B BLOK', floors, items: [] },
-        ],
+      const parsedBlocks = newProjectBlocks
+        .split(',')
+        .map((b) => b.trim().toUpperCase())
+        .filter(Boolean);
+      const blockNames = parsedBlocks.length > 0 ? parsedBlocks : ['A BLOK', 'B BLOK'];
+
+      const id = await importProject(supabase, name, {
+        blocks: blockNames.map((bName) => ({ name: bName, floors, items: [] })),
         contracts: [],
         notes: [],
         snapshots: [],
+      });
+      saveMeta({
+        ...metaMap,
+        [id]: { color: newProjectColor },
       });
       const { data: createdRow } = await supabase
         .from('projects')
         .select('code')
         .eq('id', id)
         .maybeSingle();
+      setCreateOpen(false);
       openProject(id, createdRow?.code);
     } catch (err) {
       setStatusMsg(`Hata: ${(err as Error).message}`);
-      setLoading(false);
+    } finally {
+      setCreatingProject(false);
     }
   };
 
@@ -487,7 +510,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
             <div className="flex shrink-0 items-center gap-2.5">
               <Button
                 variant="default"
-                onClick={handleCreateProject}
+                onClick={openCreateModal}
                 className="h-10 rounded-xl px-4 text-xs font-semibold shadow-sm"
               >
                 <HugeiconsIcon icon={Add01Icon} size={16} />
@@ -597,7 +620,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
               Görüntülenecek proje bulunmuyor.
             </p>
-            <Button variant="default" size="sm" className="mt-4" onClick={handleCreateProject}>
+            <Button variant="default" size="sm" className="mt-4" onClick={openCreateModal}>
               <HugeiconsIcon icon={Add01Icon} size={14} />
               Yeni Proje Oluştur
             </Button>
@@ -899,19 +922,19 @@ function OverviewContent({ profile }: { profile: Profile }) {
         )}
       </AnimatePresence>
 
-      {/* Proje Düzenleme Popup Modalı */}
+      {/* Yeni Proje Oluşturma Popup Modalı */}
       <AnimatePresence>
-        {editingProject && (
+        {createOpen && (
           <motion.div
-            key="edit-project-backdrop"
+            key="create-project-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => !savingEdit && setEditingProject(null)}
+            onClick={() => !creatingProject && setCreateOpen(false)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-[2px]"
           >
             <motion.div
-              key="edit-project-panel"
+              key="create-project-panel"
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -920,22 +943,23 @@ function OverviewContent({ profile }: { profile: Profile }) {
             >
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div>
-                  <h3 className="text-sm font-semibold">Proje Ayarları</h3>
+                  <h3 className="text-sm font-semibold">Yeni Proje Oluştur</h3>
                   <p className="text-[11px] text-zinc-500">
-                    Ad, kapak görseli, renk, durum ve görünürlük ayarları
+                    Şantiye adı, başlangıç blokları ve kart rengini belirleyin
                   </p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => setEditingProject(null)}
+                  disabled={creatingProject}
+                  onClick={() => setCreateOpen(false)}
                 >
                   <X className="h-4 w-4" />
                 </Button>
               </div>
 
-              <form onSubmit={handleSaveEdit} className="space-y-4 p-5 text-xs">
+              <form onSubmit={handleCreateProject} className="space-y-4 p-5 text-xs">
                 <div>
                   <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
                     Proje Adı
@@ -943,51 +967,30 @@ function OverviewContent({ profile }: { profile: Profile }) {
                   <input
                     type="text"
                     required
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
+                    autoFocus
+                    value={newProjectName}
+                    onChange={(e) => setNewProjectName(e.target.value)}
+                    placeholder="Örn: Vadi Konutları 2. Etap"
+                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 focus:outline-none focus:ring-2 focus:ring-zinc-400"
                   />
                 </div>
 
-                {/* Kapak Görseli Önizleme */}
                 <div>
-                  <label className="mb-1.5 block font-medium text-zinc-700 dark:text-zinc-300">
-                    Kapak Görseli
+                  <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                    Başlangıç Blokları
                   </label>
-                  <div
-                    className={`relative h-24 w-full overflow-hidden rounded-xl bg-gradient-to-br ${COLOR_THEMES[editColor].gradient}`}
-                  >
-                    {editCover && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={editCover} alt={editName} className="h-full w-full object-cover" />
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/25">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="bg-white/90 text-zinc-900 hover:bg-white"
-                      >
-                        <ImagePlus className="h-3.5 w-3.5" />
-                        {editCover ? 'Değiştir' : 'Görsel Yükle'}
-                      </Button>
-                      {editCover && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => setEditCover(undefined)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Kaldır
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                  <input
+                    type="text"
+                    value={newProjectBlocks}
+                    onChange={(e) => setNewProjectBlocks(e.target.value)}
+                    placeholder="A BLOK, B BLOK"
+                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                  />
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    Virgülle ayırarak birden fazla blok ekleyebilirsiniz.
+                  </p>
                 </div>
 
-                {/* Renk Seçimi */}
                 <div>
                   <label className="mb-1.5 flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
                     <Palette className="h-3.5 w-3.5" />
@@ -999,101 +1002,30 @@ function OverviewContent({ profile }: { profile: Profile }) {
                         key={ck}
                         type="button"
                         title={COLOR_THEMES[ck].label}
-                        onClick={() => setEditColor(ck)}
+                        onClick={() => setNewProjectColor(ck)}
                         className={`h-7 w-7 rounded-full ${COLOR_THEMES[ck].dot} cursor-pointer transition-transform hover:scale-110 ${
-                          editColor === ck ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-2' : ''
+                          newProjectColor === ck
+                            ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-2'
+                            : ''
                         }`}
                       />
                     ))}
                   </div>
                 </div>
 
-                {/* Durum ve Gizleme Toggle Switchleri */}
-                <div className="space-y-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-medium text-zinc-800 dark:text-zinc-200">
-                        Proje Durumu
-                      </div>
-                      <div className="text-[11px] text-zinc-500">
-                        {editStatus === 'active' ? 'Aktif proje' : 'Pasif proje'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={editStatus === 'active'}
-                      onClick={() =>
-                        setEditStatus(editStatus === 'active' ? 'inactive' : 'active')
-                      }
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                        editStatus === 'active'
-                          ? 'bg-emerald-600'
-                          : 'bg-zinc-300 dark:bg-zinc-700'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                          editStatus === 'active' ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="border-t border-zinc-200/80 dark:border-zinc-800 pt-2.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-medium text-zinc-800 dark:text-zinc-200">
-                        Liste Görünürlüğü
-                      </div>
-                      <div className="text-[11px] text-zinc-500">
-                        {editHidden ? 'Ana listede gizli' : 'Ana listede görünür'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={!editHidden}
-                      onClick={() => setEditHidden((v) => !v)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                        !editHidden
-                          ? 'bg-blue-600'
-                          : 'bg-zinc-300 dark:bg-zinc-700'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                          !editHidden ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 pt-4">
+                <div className="flex items-center justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-4">
                   <Button
                     type="button"
-                    variant="destructive"
+                    variant="outline"
                     size="sm"
-                    disabled={savingEdit}
-                    onClick={() => void handleDeleteProject(editingProject)}
+                    disabled={creatingProject}
+                    onClick={() => setCreateOpen(false)}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Projeyi Sil
+                    İptal
                   </Button>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={savingEdit}
-                      onClick={() => setEditingProject(null)}
-                    >
-                      İptal
-                    </Button>
-                    <Button type="submit" size="sm" disabled={savingEdit}>
-                      {savingEdit ? 'Kaydediliyor...' : 'Kaydet'}
-                    </Button>
-                  </div>
+                  <Button type="submit" size="sm" disabled={creatingProject || !newProjectName.trim()}>
+                    {creatingProject ? 'Oluşturuluyor...' : 'Proje Oluştur'}
+                  </Button>
                 </div>
               </form>
             </motion.div>

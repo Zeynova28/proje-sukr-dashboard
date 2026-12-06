@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   CheckSquare,
   Clock,
+  GripVertical,
   LayoutGrid,
   List,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -68,6 +70,11 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<ProjectTask | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
 
   const [form, setForm] = useState({
     title: '',
@@ -124,13 +131,43 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
     };
   }, [tasks]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingTask(null);
+    setSaveError(null);
+    setForm({
+      title: '',
+      description: '',
+      priority: 'medium',
+      status: 'todo',
+      assignee: defaultAssignee,
+      block_name: blocks[0]?.name ?? '',
+      due_date: '',
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (task: ProjectTask) => {
+    setEditingTask(task);
+    setSaveError(null);
+    setForm({
+      title: task.title,
+      description: task.description ?? '',
+      priority: task.priority,
+      status: task.status,
+      assignee: task.assignee ?? '',
+      block_name: task.block_name ?? '',
+      due_date: task.due_date ?? '',
+    });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!projectId || !form.title.trim()) return;
-    const { data, error } = await supabase
-      .from('project_tasks')
-      .insert({
-        project_id: projectId,
+    if (!projectId || !form.title.trim() || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const payload = {
         title: form.title.trim(),
         description: form.description.trim(),
         priority: form.priority,
@@ -138,22 +175,48 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
         assignee: form.assignee.trim(),
         block_name: form.block_name,
         due_date: form.due_date || null,
-      })
-      .select()
-      .single();
+      };
 
-    if (!error && data) {
-      setTasks((prev) => [data as ProjectTask, ...prev]);
-      setForm({
-        title: '',
-        description: '',
-        priority: 'medium',
-        status: 'todo',
-        assignee: defaultAssignee,
-        block_name: blocks[0]?.name ?? '',
-        due_date: '',
-      });
-      setModalOpen(false);
+      if (editingTask) {
+        const { data, error } = await supabase
+          .from('project_tasks')
+          .update(payload)
+          .eq('id', editingTask.id)
+          .select()
+          .single();
+
+        if (error) {
+          setSaveError(error.message);
+          return;
+        }
+        if (data) {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === editingTask.id ? (data as ProjectTask) : t))
+          );
+          setModalOpen(false);
+          setEditingTask(null);
+        }
+      } else {
+        const { data, error } = await supabase
+          .from('project_tasks')
+          .insert({ project_id: projectId, ...payload })
+          .select()
+          .single();
+
+        if (error) {
+          setSaveError(error.message);
+          return;
+        }
+
+        if (data) {
+          setTasks((prev) => [data as ProjectTask, ...prev]);
+          setModalOpen(false);
+        }
+      }
+    } catch (err) {
+      setSaveError((err as Error).message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -223,7 +286,7 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
 
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={openCreateModal}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 text-xs font-semibold text-white cursor-pointer shadow-xs"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -287,10 +350,36 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {STATUS_COLUMNS.map((col) => {
             const items = filtered.filter((t) => t.status === col.id);
+            const isDropTarget = dragOverCol === col.id;
             return (
               <div
                 key={col.id}
-                className="flex flex-col rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/60 p-3"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverCol !== col.id) setDragOverCol(col.id);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragOverCol((prev) => (prev === col.id ? null : prev));
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const taskId = e.dataTransfer.getData('text/plain') || draggingId;
+                  setDragOverCol(null);
+                  setDraggingId(null);
+                  if (!taskId) return;
+                  const dragged = tasks.find((t) => t.id === taskId);
+                  if (dragged && dragged.status !== col.id) {
+                    void handleStatusChange(taskId, col.id);
+                  }
+                }}
+                className={`flex flex-col rounded-xl border p-3 transition-colors ${
+                  isDropTarget
+                    ? 'border-blue-500 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/30 ring-2 ring-blue-500/20'
+                    : 'border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/60'
+                }`}
               >
                 <div className="mb-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -304,39 +393,61 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 flex-1 min-h-[80px]">
                   {items.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-slate-200 dark:border-zinc-700 py-6 text-center text-[11px] text-slate-400">
-                      Görev yok
+                    <div
+                      className={`rounded-lg border border-dashed py-6 text-center text-[11px] transition-colors ${
+                        isDropTarget
+                          ? 'border-blue-400 text-blue-600 dark:text-blue-400'
+                          : 'border-slate-200 dark:border-zinc-700 text-slate-400'
+                      }`}
+                    >
+                      {isDropTarget ? 'Buraya bırakın' : 'Görev yok'}
                     </div>
                   ) : (
                     items.map((task) => {
                       const pMeta = PRIORITY_META[task.priority];
+                      const isDragging = draggingId === task.id;
                       return (
                         <div
                           key={task.id}
-                          className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 shadow-2xs space-y-2"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', task.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDraggingId(task.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggingId(null);
+                            setDragOverCol(null);
+                          }}
+                          className={`rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 shadow-2xs space-y-2 cursor-grab active:cursor-grabbing transition-all ${
+                            isDragging ? 'opacity-45 scale-[0.98] ring-2 ring-blue-500/40' : 'hover:shadow-sm'
+                          }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.cls}`}
-                            >
-                              {pMeta.label}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <GripVertical className="h-3.5 w-3.5 text-slate-300 dark:text-zinc-600 shrink-0" />
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${pMeta.cls}`}
+                              >
+                                {pMeta.label}
+                              </span>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => void handleDelete(task.id)}
-                              className="text-slate-400 hover:text-rose-500 cursor-pointer"
-                              title="Sil"
+                              onClick={() => openEditModal(task)}
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                              title="Düzenle"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                           </div>
 
                           <div>
                             <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                               {task.title}
-                            </div>
+                          </div>
                             {task.description && (
                               <p className="mt-1 line-clamp-2 text-[11px] text-slate-500 dark:text-zinc-400">
                                 {task.description}
@@ -363,20 +474,6 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
                               </span>
                             )}
                           </div>
-
-                          <select
-                            value={task.status}
-                            onChange={(e) =>
-                              void handleStatusChange(task.id, e.target.value as TaskStatus)
-                            }
-                            className="h-7 w-full rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2 text-[11px] font-medium"
-                          >
-                            {STATUS_COLUMNS.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                Durum: {c.label}
-                              </option>
-                            ))}
-                          </select>
                         </div>
                       );
                     })
@@ -466,23 +563,26 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
         </div>
       )}
 
-      {/* Yeni Görev Modal */}
+      {/* Yeni Görev / Düzenle Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSave}
             className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xl space-y-3"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-blue-600" />
                 <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  Yeni Görev Oluştur
+                  {editingTask ? 'Görevi Düzenle' : 'Yeni Görev Oluştur'}
                 </h2>
               </div>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingTask(null);
+                }}
                 className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 Kapat
@@ -569,20 +669,51 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="h-8 rounded-lg border border-slate-200 dark:border-zinc-700 px-3 text-xs font-medium cursor-pointer"
-              >
-                İptal
-              </button>
-              <button
-                type="submit"
-                className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 text-xs font-semibold text-white cursor-pointer"
-              >
-                Kaydet
-              </button>
+            {saveError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {saveError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {editingTask ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    await handleDelete(editingTask.id);
+                    setModalOpen(false);
+                    setEditingTask(null);
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900 px-3 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Sil
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setSaveError(null);
+                    setModalOpen(false);
+                    setEditingTask(null);
+                  }}
+                  className="h-8 rounded-lg border border-slate-200 dark:border-zinc-700 px-3 text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Kaydediliyor...' : 'Kaydet'}
+                </button>
+              </div>
             </div>
           </form>
         </div>

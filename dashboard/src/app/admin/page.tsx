@@ -27,6 +27,7 @@ import {
   Headphones,
   Image as ImageIcon,
   KeyRound,
+  LayoutTemplate,
   Mail,
   Megaphone,
   Menu,
@@ -76,6 +77,7 @@ import {
   type SiteConfig,
 } from '@/lib/siteConfig';
 import { PlanGuard } from '@/components/auth/PlanGuard';
+import { PageEditor } from '@/components/page-editor/PageEditor';
 import { Widget, WidgetHeader } from '@/components/ui/widget';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Card } from '@/components/ui/card';
@@ -87,6 +89,7 @@ type AdminTab =
   | 'projects'
   | 'contracts'
   | 'orders'
+  | 'page-editor'
   | 'blog'
   | 'contact'
   | 'support'
@@ -169,6 +172,7 @@ const VALID_ADMIN_TABS: AdminTab[] = [
   'projects',
   'contracts',
   'orders',
+  'page-editor',
   'blog',
   'contact',
   'support',
@@ -208,8 +212,14 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
   const rawTab = searchParams.get('tab') as AdminTab | null;
   const activeTab: AdminTab = rawTab && VALID_ADMIN_TABS.includes(rawTab) ? rawTab : 'overview';
   const rawSettingsTab = searchParams.get('settingsTab');
-  const settingsSubTab: 'identity' | 'mode' | 'stripe' =
-    rawSettingsTab === 'mode' ? 'mode' : rawSettingsTab === 'stripe' ? 'stripe' : 'identity';
+  const settingsSubTab: 'identity' | 'imprint' | 'mode' | 'stripe' =
+    rawSettingsTab === 'imprint'
+      ? 'imprint'
+      : rawSettingsTab === 'mode'
+        ? 'mode'
+        : rawSettingsTab === 'stripe'
+          ? 'stripe'
+          : 'identity';
 
   const navigateTab = useCallback(
     (tab: AdminTab) => {
@@ -223,7 +233,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
   );
 
   const navigateSettingsSubTab = useCallback(
-    (sub: 'identity' | 'mode' | 'stripe') => {
+    (sub: 'identity' | 'imprint' | 'mode' | 'stripe') => {
       if (sub === 'identity') {
         router.push('/admin?tab=settings&settingsTab=site&sitePage=identity', { scroll: false });
       } else {
@@ -398,6 +408,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
           { id: 'projects', label: 'Projeler & Bloklar', icon: Building2, badge: projects.length },
           { id: 'contracts', label: 'Sözleşmeler', icon: Receipt, badge: contracts.length },
           { id: 'orders', label: 'Siparişler & Faturalar', icon: Receipt, badge: adminStore.orders.length },
+          { id: 'page-editor', label: 'Sayfa Yöneticisi', icon: LayoutTemplate },
           { id: 'blog', label: 'Blog Yönetimi', icon: Newspaper, badge: adminStore.posts.length },
         ],
       },
@@ -1452,6 +1463,8 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
         {activeTab === 'orders' && (
           <AdminOrdersPanel store={adminStore} updateStore={updateAdminStore} />
         )}
+
+        {activeTab === 'page-editor' && <PageEditor onNotify={setMsg} />}
 
         {activeTab === 'blog' && (
           <AdminBlogPanel store={adminStore} updateStore={updateAdminStore} />
