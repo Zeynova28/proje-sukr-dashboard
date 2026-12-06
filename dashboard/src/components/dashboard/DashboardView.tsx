@@ -921,6 +921,9 @@ function DashboardContent({
           project={activeProject}
           blocks={blocks}
           contracts={contracts}
+          onAddContract={handleAddContract}
+          onUpdateContract={handleUpdateContract}
+          onDeleteContract={handleDeleteContract}
         />
       )}
 
