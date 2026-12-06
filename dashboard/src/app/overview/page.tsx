@@ -139,6 +139,11 @@ function OverviewContent({ profile }: { profile: Profile }) {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
+  const [newBlockCount, setNewBlockCount] = useState(2);
+  const [newFloorCount, setNewFloorCount] = useState(3);
+  const [includeBasement, setIncludeBasement] = useState(true);
+  const [includeRoof, setIncludeRoof] = useState(true);
+  const [includeOtherBlock, setIncludeOtherBlock] = useState(true);
   const [newProjectBlocks, setNewProjectBlocks] = useState('A BLOK, B BLOK');
   const [newProjectColor, setNewProjectColor] = useState<ProjectColorKey>('blue');
   const [creatingProject, setCreatingProject] = useState(false);
@@ -233,8 +238,26 @@ function OverviewContent({ profile }: { profile: Profile }) {
     router.push(code ? `/${code}/overview` : '/panel');
   };
 
+  const generateBlockNames = (count: number) => {
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    return Array.from({ length: Math.max(0, Math.min(20, count)) }, (_, idx) =>
+      idx < letters.length ? `${letters[idx]} BLOK` : `${idx + 1}. BLOK`
+    );
+  };
+
+  const applyBlockCount = (count: number) => {
+    const clamped = Math.max(0, Math.min(20, count));
+    setNewBlockCount(clamped);
+    setNewProjectBlocks(generateBlockNames(clamped).join(', '));
+  };
+
   const openCreateModal = () => {
     setNewProjectName('');
+    setNewBlockCount(2);
+    setNewFloorCount(3);
+    setIncludeBasement(true);
+    setIncludeRoof(true);
+    setIncludeOtherBlock(true);
     setNewProjectBlocks('A BLOK, B BLOK');
     setNewProjectColor('blue');
     setCreateOpen(true);
@@ -244,17 +267,43 @@ function OverviewContent({ profile }: { profile: Profile }) {
     e.preventDefault();
     const name = newProjectName.trim();
     if (!name) return;
+
+    const parsedBlocks = newProjectBlocks
+      .split(',')
+      .map((b) => b.trim().toUpperCase())
+      .filter(Boolean);
+
+    if (parsedBlocks.length === 0 && !includeOtherBlock) {
+      setStatusMsg('En az 1 blok veya Diğer İşler bölümü seçilmelidir.');
+      return;
+    }
+
     setCreatingProject(true);
     try {
-      const floors = ['BODRUM KAT', 'ZEMİN KAT', '1.KAT', '2.KAT', 'ÇATI KATI'];
-      const parsedBlocks = newProjectBlocks
-        .split(',')
-        .map((b) => b.trim().toUpperCase())
-        .filter(Boolean);
-      const blockNames = parsedBlocks.length > 0 ? parsedBlocks : ['A BLOK', 'B BLOK'];
+      const floors: string[] = [];
+      if (includeBasement) floors.push('BODRUM KAT');
+      floors.push('ZEMİN KAT');
+      for (let i = 1; i <= Math.max(0, newFloorCount); i++) {
+        floors.push(`${i}.KAT`);
+      }
+      if (includeRoof) floors.push('ÇATI KATI');
+
+      const blockConfigs = parsedBlocks.map((bName) => ({
+        name: bName,
+        floors,
+        items: [],
+      }));
+
+      if (includeOtherBlock && !blockConfigs.some((b) => b.name.includes('DİĞER'))) {
+        blockConfigs.push({
+          name: 'DİĞER',
+          floors: ['GENEL'],
+          items: [],
+        });
+      }
 
       const id = await importProject(supabase, name, {
-        blocks: blockNames.map((bName) => ({ name: bName, floors, items: [] })),
+        blocks: blockConfigs,
         contracts: [],
         notes: [],
         snapshots: [],
@@ -959,7 +1008,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
                 </Button>
               </div>
 
-              <form onSubmit={handleCreateProject} className="space-y-4 p-5 text-xs">
+              <form onSubmit={handleCreateProject} className="max-h-[78vh] overflow-y-auto space-y-4 p-5 text-xs">
                 <div>
                   <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
                     Proje Adı
@@ -975,20 +1024,124 @@ function OverviewContent({ profile }: { profile: Profile }) {
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
-                    Başlangıç Blokları
-                  </label>
-                  <input
-                    type="text"
-                    value={newProjectBlocks}
-                    onChange={(e) => setNewProjectBlocks(e.target.value)}
-                    placeholder="A BLOK, B BLOK"
-                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                  />
-                  <p className="mt-1 text-[11px] text-zinc-500">
-                    Virgülle ayırarak birden fazla blok ekleyebilirsiniz.
-                  </p>
+                {/* Blok Sayısı ve Blok İsimleri */}
+                <div className="space-y-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-zinc-800 dark:text-zinc-200">
+                        Blok Adedi
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        Tek daire/bina için 1 veya çoklu blok seçin
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 5].map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => applyBlockCount(cnt)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                            newBlockCount === cnt
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-white text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700'
+                          }`}
+                        >
+                          {cnt}
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={newBlockCount}
+                        onChange={(e) => applyBlockCount(Number(e.target.value) || 0)}
+                        className="h-7 w-14 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-center font-semibold"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                      Blok İsimleri (Virgülle ayırarak düzenleyebilirsiniz)
+                    </label>
+                    <input
+                      type="text"
+                      value={newProjectBlocks}
+                      onChange={(e) => setNewProjectBlocks(e.target.value)}
+                      placeholder="A BLOK, B BLOK"
+                      className="h-8 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Kat Planı */}
+                <div className="space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-zinc-800 dark:text-zinc-200">
+                        Normal Kat Sayısı
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        Zemin hariç normal kat adedi (tek kat için 0)
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={newFloorCount}
+                      onChange={(e) => setNewFloorCount(Math.max(0, Math.min(30, Number(e.target.value) || 0)))}
+                      className="h-7 w-16 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-center font-semibold"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeBasement}
+                        onChange={(e) => setIncludeBasement(e.target.checked)}
+                        className="rounded accent-zinc-900 dark:accent-zinc-100"
+                      />
+                      Bodrum Kat
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeRoof}
+                        onChange={(e) => setIncludeRoof(e.target.checked)}
+                        className="rounded accent-zinc-900 dark:accent-zinc-100"
+                      />
+                      Çatı Katı
+                    </label>
+                  </div>
+                </div>
+
+                {/* Diğer İşler (Sosyal Tesis, Peyzaj, Çevre, Otopark) Toggle */}
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/30 p-3">
+                  <div>
+                    <div className="font-medium text-zinc-800 dark:text-zinc-200">
+                      Diğer İşler Bölümü (1 Adet)
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      Sosyal Tesis, Peyzaj, Çevre Düzenleme ve Otopark takibini ekle
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={includeOtherBlock}
+                    onClick={() => setIncludeOtherBlock((v) => !v)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      includeOtherBlock ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                        includeOtherBlock ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
                 </div>
 
                 <div>

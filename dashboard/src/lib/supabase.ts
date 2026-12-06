@@ -53,7 +53,11 @@ export type WorkSection =
   | 'cati'
   | 'mekanik'
   | 'ince'
-  | 'elektrik';
+  | 'elektrik'
+  | 'sosyal_tesis'
+  | 'peyzaj'
+  | 'cevre_duzenleme'
+  | 'otopark';
 
 export interface WorkItem {
   id: string;
@@ -131,6 +135,7 @@ export interface DiaryWorkEntry {
   name: string;
   quantity: number | string;
   unit: string;
+  unitPrice?: string;
   progress: number;
   note?: string;
 }

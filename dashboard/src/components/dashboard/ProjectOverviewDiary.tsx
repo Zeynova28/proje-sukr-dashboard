@@ -35,8 +35,11 @@ import {
   type DiaryMaterialEntry,
   type DiaryMeasureEntry,
   type DiaryWorkEntry,
+  type ProgressEntry,
   type SiteDiary,
+  type WorkItem,
 } from '@/lib/supabase';
+import { ALL_SECTION_TABS } from '@/lib/workItemTemplates';
 
 interface BlockStatSummary {
   id: string;
@@ -49,6 +52,8 @@ interface ProjectOverviewDiaryProps {
   projectName: string;
   overallProgress: number;
   blockStats: BlockStatSummary[];
+  workItems?: WorkItem[];
+  entries?: ProgressEntry[];
 }
 
 const WEATHER_OPTIONS = [
@@ -120,8 +125,11 @@ export function ProjectOverviewDiary({
   projectName,
   overallProgress,
   blockStats,
+  workItems = [],
+  entries = [],
 }: ProjectOverviewDiaryProps) {
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [summaryBlockId, setSummaryBlockId] = useState<string>('all');
   const [diary, setDiary] = useState<Omit<SiteDiary, 'id' | 'created_at' | 'updated_at'> | null>(
     null
   );
@@ -132,7 +140,7 @@ export function ProjectOverviewDiary({
 
   // Inline add forms
   const [addingWork, setAddingWork] = useState(false);
-  const [newWork, setNewWork] = useState({ name: '', quantity: '', unit: 'm²', progress: 100 });
+  const [newWork, setNewWork] = useState({ name: '', quantity: '', unit: 'm²', unitPrice: '', progress: 100 });
 
   const [addingMaterial, setAddingMaterial] = useState(false);
   const [newMaterial, setNewMaterial] = useState({ name: '', quantity: '', unit: 'm³' });
@@ -231,6 +239,65 @@ export function ProjectOverviewDiary({
     setDiary(next);
     if (immediate) void persistDiary(next);
   };
+
+  const dailyMatrixChanges = useMemo(() => {
+    const start = new Date(`${selectedDate}T00:00:00`);
+    const end = new Date(`${selectedDate}T23:59:59.999`);
+    const startMs = start.getTime();
+    const endMs = end.getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) return [];
+
+    const wiMap = new Map(workItems.map((w) => [w.id, w]));
+    const blockMap = new Map(blockStats.map((b) => [b.id, b]));
+    const results: {
+      id: string;
+      blockId: string;
+      blockName: string;
+      itemName: string;
+      sectionLabel: string;
+      floorName: string;
+      ratePct: number;
+      timeStr: string;
+      timestamp: number;
+    }[] = [];
+
+    entries.forEach((e) => {
+      if (summaryBlockId !== 'all' && e.block_id !== summaryBlockId) return;
+      const rawTs = e.recorded_at;
+      if (!rawTs) return;
+      const ts = new Date(rawTs).getTime();
+      if (Number.isNaN(ts) || ts < startMs || ts > endMs) return;
+
+      const wi = wiMap.get(e.work_item_id);
+      const blk = blockMap.get(e.block_id);
+      if (!wi || !blk) return;
+
+      const secLabel =
+        ALL_SECTION_TABS.find((t) => t.id === (wi.section ?? 'ince'))?.label ?? 'İmalat';
+      const timeStr = new Date(ts).toLocaleTimeString('tr-TR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      results.push({
+        id: e.id,
+        blockId: e.block_id,
+        blockName: blk.name,
+        itemName: wi.name,
+        sectionLabel: secLabel,
+        floorName: e.floor_name,
+        ratePct: Math.round(Number(e.completion_rate ?? 0) * 100),
+        timeStr,
+        timestamp: ts,
+      });
+    });
+
+    return results.sort((a, b) => b.timestamp - a.timestamp);
+  }, [entries, workItems, blockStats, selectedDate, summaryBlockId]);
+
+  const visibleSummaryBlocks = useMemo(() => {
+    if (summaryBlockId === 'all') return blockStats;
+    return blockStats.filter((b) => b.id === summaryBlockId);
+  }, [blockStats, summaryBlockId]);
 
   const totalWorkers = useMemo(() => {
     if (!diary) return 0;
@@ -597,55 +664,84 @@ export function ProjectOverviewDiary({
             </div>
 
             {addingWork && (
-              <div className="mb-3 grid grid-cols-12 gap-1.5 rounded-lg border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 p-2">
-                <input
-                  placeholder="İmalat adı (ör. A Blok 2. Kat Kolon)"
-                  value={newWork.name}
-                  onChange={(e) => setNewWork((s) => ({ ...s, name: e.target.value }))}
-                  className="col-span-5 h-8 rounded border border-slate-200 bg-white dark:bg-zinc-900 px-2 text-xs"
-                />
-                <input
-                  placeholder="Miktar"
-                  value={newWork.quantity}
-                  onChange={(e) => setNewWork((s) => ({ ...s, quantity: e.target.value }))}
-                  className="col-span-2 h-8 rounded border border-slate-200 bg-white dark:bg-zinc-900 px-2 text-xs"
-                />
-                <input
-                  placeholder="Birim"
-                  value={newWork.unit}
-                  onChange={(e) => setNewWork((s) => ({ ...s, unit: e.target.value }))}
-                  className="col-span-2 h-8 rounded border border-slate-200 bg-white dark:bg-zinc-900 px-2 text-xs"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  placeholder="%"
-                  value={newWork.progress}
-                  onChange={(e) =>
-                    setNewWork((s) => ({ ...s, progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }))
-                  }
-                  className="col-span-2 h-8 rounded border border-slate-200 bg-white dark:bg-zinc-900 px-2 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!newWork.name.trim()) return;
-                    const item: DiaryWorkEntry = {
-                      id: crypto.randomUUID(),
-                      name: newWork.name.trim(),
-                      quantity: newWork.quantity || '1',
-                      unit: newWork.unit || 'adet',
-                      progress: newWork.progress,
-                    };
-                    updateField('works', [...diary.works, item]);
-                    setNewWork({ name: '', quantity: '', unit: 'm²', progress: 100 });
-                    setAddingWork(false);
-                  }}
-                  className="col-span-1 flex h-8 items-center justify-center rounded bg-blue-600 text-white cursor-pointer"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </button>
+              <div className="mb-3 grid grid-cols-1 gap-2 rounded-lg border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 p-3 sm:grid-cols-12 items-end">
+                <div className="sm:col-span-5">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+                    İmalat Türü
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ör. A Blok 2. Kat Kolon"
+                    value={newWork.name}
+                    onChange={(e) => setNewWork((s) => ({ ...s, name: e.target.value }))}
+                    className="h-8 w-full rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+                    İmalat Miktarı
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Ör. 120"
+                    value={newWork.quantity}
+                    onChange={(e) => setNewWork((s) => ({ ...s, quantity: e.target.value }))}
+                    className="h-8 w-full rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+                    Birim
+                  </label>
+                  <select
+                    value={newWork.unit}
+                    onChange={(e) => setNewWork((s) => ({ ...s, unit: e.target.value }))}
+                    className="h-8 w-full rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs cursor-pointer"
+                  >
+                    {['Adet', 'Ton', 'm³', 'm²', 'm', 'mtül', 'kg', 'Götürü', 'Takım'].map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+                    Birim Fiyat
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Ör. 1.250 ₺"
+                    value={newWork.unitPrice}
+                    onChange={(e) => setNewWork((s) => ({ ...s, unitPrice: e.target.value }))}
+                    className="h-8 w-full rounded border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newWork.name.trim()) return;
+                      const item: DiaryWorkEntry = {
+                        id: crypto.randomUUID(),
+                        name: newWork.name.trim(),
+                        quantity: newWork.quantity || '1',
+                        unit: newWork.unit || 'Adet',
+                        unitPrice: newWork.unitPrice.trim() || undefined,
+                        progress: newWork.progress,
+                      };
+                      updateField('works', [...diary.works, item]);
+                      setNewWork({ name: '', quantity: '', unit: 'm²', unitPrice: '', progress: 100 });
+                      setAddingWork(false);
+                    }}
+                    className="flex h-8 w-full items-center justify-center rounded bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                    title="Ekle"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -654,10 +750,10 @@ export function ProjectOverviewDiary({
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-zinc-800 text-[11px] font-medium text-slate-400">
                     <th className="py-2 pr-2">#</th>
-                    <th className="py-2 pr-2">İmalat Adı</th>
-                    <th className="py-2 pr-2 text-right">Miktar</th>
+                    <th className="py-2 pr-2">İmalat Türü</th>
+                    <th className="py-2 pr-2 text-right">İmalat Miktarı</th>
                     <th className="py-2 pr-2">Birim</th>
-                    <th className="py-2 pr-2">İlerleme / Not</th>
+                    <th className="py-2 pr-2 text-right">Birim Fiyat</th>
                     <th className="py-2 w-6" />
                   </tr>
                 </thead>
@@ -679,20 +775,8 @@ export function ProjectOverviewDiary({
                           {w.quantity}
                         </td>
                         <td className="py-2.5 pr-2 text-slate-500">{w.unit}</td>
-                        <td className="py-2.5 pr-2">
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                              <div
-                                className={`h-full rounded-full ${
-                                  w.progress >= 100 ? 'bg-emerald-500' : 'bg-blue-600'
-                                }`}
-                                style={{ width: `${Math.min(100, w.progress)}%` }}
-                              />
-                            </div>
-                            <span className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
-                              %{w.progress}
-                            </span>
-                          </div>
+                        <td className="py-2.5 pr-2 text-right font-mono text-slate-700 dark:text-zinc-300">
+                          {w.unitPrice ? `${w.unitPrice} ₺` : '—'}
                         </td>
                         <td className="py-2.5 text-right">
                           <button
@@ -1169,20 +1253,42 @@ export function ProjectOverviewDiary({
         <div className="space-y-4 lg:col-span-3">
           {/* Günlük İlerleme Özeti */}
           <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-2xs">
-            <div className="mb-3 flex items-center gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
-              <BarChart3 className="h-4 w-4 text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
-                Günlük İlerleme Özeti
-              </h2>
+            <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-blue-600" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                  Günlük İlerleme Özeti
+                </h2>
+              </div>
+              <span className="rounded bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                00:00–23:59
+              </span>
             </div>
 
-            <div className="space-y-3">
-              {blockStats.slice(0, 5).map((b) => {
-                const pct = Math.round(b.progress);
+            {/* Blok Seçimi Listbox */}
+            <div className="mb-3">
+              <select
+                aria-label="Günlük İlerleme Özeti Blok Seçimi"
+                value={summaryBlockId}
+                onChange={(e) => setSummaryBlockId(e.target.value)}
+                className="h-8 w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 text-xs font-medium text-slate-800 dark:text-zinc-100 cursor-pointer"
+              >
+                <option value="all">Tüm Bloklar ({blockStats.length})</option>
+                {blockStats.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} (%{Math.round(b.progress * 100)})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2.5">
+              {visibleSummaryBlocks.map((b) => {
+                const pct = Math.round(b.progress * 100);
                 return (
                   <div key={b.id} className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium text-slate-700 dark:text-zinc-300">
-                      {b.name} (Genel)
+                      {b.name}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
@@ -1201,17 +1307,62 @@ export function ProjectOverviewDiary({
                 );
               })}
 
+              {/* İmalat Takibinden Seçili Gün Değişiklikleri */}
+              <div className="border-t border-slate-100 dark:border-zinc-800 pt-2.5">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
+                  <span>İmalat Takibi Değişiklikleri</span>
+                  <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 text-[10px] text-blue-600 dark:text-blue-400">
+                    {dailyMatrixChanges.length}
+                  </span>
+                </div>
+                {dailyMatrixChanges.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 dark:border-zinc-800 py-3 text-center text-[11px] text-slate-400">
+                    {selectedDate} (00:00–23:59) için imalat kaydı yok.
+                  </div>
+                ) : (
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
+                    {dailyMatrixChanges.map((ch) => (
+                      <div
+                        key={ch.id}
+                        className="rounded-lg border border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-800/40 px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold text-slate-800 dark:text-zinc-100">
+                            {ch.itemName}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              ch.ratePct >= 100
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200'
+                            }`}
+                          >
+                            %{ch.ratePct}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-500 dark:text-zinc-400">
+                          <span className="truncate">
+                            {ch.blockName} · {ch.sectionLabel} ({ch.floorName})
+                          </span>
+                          <span className="shrink-0 font-mono">{ch.timeStr}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-zinc-800 pt-2.5 text-xs">
                 <span className="font-bold text-slate-900 dark:text-zinc-50">Proje Geneli</span>
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                     <div
                       className="h-full rounded-full bg-blue-600"
-                      style={{ width: `${Math.min(100, Math.round(overallProgress))}%` }}
+                      style={{ width: `${Math.min(100, Math.round(overallProgress * 100))}%` }}
                     />
                   </div>
                   <span className="w-8 text-right font-bold text-slate-900 dark:text-zinc-50">
-                    %{Math.round(overallProgress)}
+                    %{Math.round(overallProgress * 100)}
                   </span>
                 </div>
               </div>

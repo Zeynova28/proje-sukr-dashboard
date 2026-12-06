@@ -6,7 +6,14 @@ import { Check, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { isSingleFloorSection, SECTION_TABS, UNIT_OPTIONS } from '@/lib/workItemTemplates';
+import {
+  ALL_SECTION_TABS,
+  isOtherBlockName,
+  isSingleFloorSection,
+  OTHER_SECTION_TABS,
+  SECTION_TABS,
+  UNIT_OPTIONS,
+} from '@/lib/workItemTemplates';
 import type { Block, ProgressEntry, WorkItem, WorkSection } from '@/lib/supabase';
 
 export interface NewWorkItemInput {
@@ -212,9 +219,9 @@ export function ProgressMatrix({
           <span className="text-xs text-zinc-500 dark:text-zinc-400">Yapılan işleri kutucuk ile işaretleyin</span>
         </div>
 
-        {/* 5 Kısım (Bölüm) Seçici */}
+        {/* Bölüm Seçici */}
         <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3">
-          {SECTION_TABS.map((sec) => {
+          {(isOtherBlockName(selectedBlock?.name) ? OTHER_SECTION_TABS : SECTION_TABS).map((sec) => {
             const isActive = activeSection === sec.id;
             return (
               <button
@@ -370,7 +377,7 @@ export function ProgressMatrix({
                     className="px-3 py-2.5 text-right font-semibold uppercase text-zinc-600 dark:text-zinc-300"
                   >
                     {selectedBlock ? `${selectedBlock.name} - ` : ''}{' '}
-                    {(SECTION_TABS.find((s) => s.id === activeSection)?.label ?? '').toLocaleUpperCase('tr-TR')}{' '}
+                    {(ALL_SECTION_TABS.find((s) => s.id === activeSection)?.label ?? '').toLocaleUpperCase('tr-TR')}{' '}
                     İLERLEMESİ:
                   </td>
                   <td className="px-3 py-2.5 text-center font-mono text-emerald-700 dark:text-emerald-400">
@@ -410,7 +417,7 @@ export function ProgressMatrix({
                     Yeni İmalat Kalemi Ekle
                   </h3>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Bölüm: {SECTION_TABS.find((s) => s.id === activeSection)?.label}
+                    Bölüm: {ALL_SECTION_TABS.find((s) => s.id === activeSection)?.label}
                   </p>
                 </div>
                 <Button
@@ -571,7 +578,7 @@ export function ProgressMatrix({
                     İmalat Kalemi Düzenle
                   </h2>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {SECTION_TABS.find((s) => s.id === (editingItem.section ?? 'ince'))?.label}
+                    {ALL_SECTION_TABS.find((s) => s.id === (editingItem.section ?? 'ince'))?.label}
                   </p>
                 </div>
                 <Button

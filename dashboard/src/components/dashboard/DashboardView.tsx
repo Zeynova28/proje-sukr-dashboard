@@ -17,7 +17,14 @@ import {
   WeeklySnapshot,
 } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
-import { ensureStandardWorkItems, isSingleFloorSection, SECTION_TABS } from '@/lib/workItemTemplates';
+import {
+  ALL_SECTION_TABS,
+  ensureStandardWorkItems,
+  isOtherBlockName,
+  isSingleFloorSection,
+  OTHER_SECTION_TABS,
+  SECTION_TABS,
+} from '@/lib/workItemTemplates';
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { PlanGuard } from '@/components/auth/PlanGuard';
@@ -112,20 +119,32 @@ function DashboardContent({
     }
   }, []);
 
-  const selectBlock = useCallback((id: string | null) => {
-    setBlockId(id);
-    if (typeof window !== 'undefined') {
-      if (id) window.sessionStorage.setItem(STORAGE_BLOCK_KEY, id);
-      else window.sessionStorage.removeItem(STORAGE_BLOCK_KEY);
-    }
-  }, []);
-
   const selectSection = useCallback((sec: WorkSection) => {
     setActiveSection(sec);
     if (typeof window !== 'undefined') {
       window.sessionStorage.setItem(STORAGE_SECTION_KEY, sec);
     }
   }, []);
+
+  const selectBlock = useCallback(
+    (id: string | null) => {
+      setBlockId(id);
+      if (typeof window !== 'undefined') {
+        if (id) window.sessionStorage.setItem(STORAGE_BLOCK_KEY, id);
+        else window.sessionStorage.removeItem(STORAGE_BLOCK_KEY);
+      }
+      const targetBlock = blocks.find((b) => b.id === id);
+      if (targetBlock) {
+        const isOther = isOtherBlockName(targetBlock.name);
+        if (isOther && !OTHER_SECTION_TABS.some((t) => t.id === activeSection)) {
+          selectSection('sosyal_tesis');
+        } else if (!isOther && !SECTION_TABS.some((t) => t.id === activeSection)) {
+          selectSection('kaba');
+        }
+      }
+    },
+    [blocks, activeSection, selectSection]
+  );
 
   const fetchProjects = useCallback(
     async (selectId?: string) => {
@@ -201,7 +220,7 @@ function DashboardContent({
     const id = setTimeout(() => {
       if (
         savedSec &&
-        SECTION_TABS.some((tab) => tab.id === savedSec)
+        ALL_SECTION_TABS.some((tab) => tab.id === savedSec)
       ) {
         setActiveSection(savedSec as WorkSection);
       }
@@ -279,10 +298,15 @@ function DashboardContent({
     const next = done ? 0 : 1;
 
     if (entry) {
-      setEntries((prev) => prev.map((p) => (p.id === entry.id ? { ...p, completion_rate: next } : p)));
+      const nowIso = new Date().toISOString();
+      setEntries((prev) =>
+        prev.map((p) =>
+          p.id === entry.id ? { ...p, completion_rate: next, recorded_at: nowIso } : p
+        )
+      );
       const { error } = await supabase
         .from('progress_entries')
-        .update({ completion_rate: next })
+        .update({ completion_rate: next, recorded_at: nowIso })
         .eq('id', entry.id);
       if (error) setStatusMsg(`Hata: ${error.message}`);
     } else {
@@ -328,14 +352,15 @@ function DashboardContent({
       const created = data as WorkItem;
       setWorkItems((prev) => [...prev, created]);
 
-      if (activeSection === 'ince' && selectedBlock && selectedBlock.floors.length > 0) {
+      if (selectedBlock) {
+        const targetFloor = selectedBlock.floors[0] || 'TAMAMLANMA';
         const { data: entryData, error: entryErr } = await supabase
           .from('progress_entries')
           .insert({
             project_id: projectId,
             block_id: selectedBlock.id,
             work_item_id: created.id,
-            floor_name: selectedBlock.floors[0],
+            floor_name: targetFloor,
             completion_rate: 0,
             weight: input.weight,
           })
@@ -409,12 +434,9 @@ function DashboardContent({
 
   const getBlockSectionItems = useCallback(
     (bId: string, sec: WorkSection) => {
-      if (sec === 'ince') {
-        const ids = blockInceIds.get(bId);
-        if (!ids) return [];
-        return workItems.filter((w) => (w.section ?? 'ince') === 'ince' && ids.has(w.id));
-      }
-      return workItems.filter((w) => w.section === sec);
+      const ids = blockInceIds.get(bId);
+      if (!ids) return [];
+      return workItems.filter((w) => (w.section ?? 'ince') === sec && ids.has(w.id));
     },
     [workItems, blockInceIds]
   );
@@ -454,6 +476,10 @@ function DashboardContent({
       mekanik: 0.14,
       ince: 0.18,
       elektrik: 0.1,
+      sosyal_tesis: 0.25,
+      peyzaj: 0.25,
+      cevre_duzenleme: 0.25,
+      otopark: 0.25,
     };
     return blocks.map((b) => {
       const sectionProgress: Record<WorkSection, number> = {
@@ -465,20 +491,39 @@ function DashboardContent({
         mekanik: 0,
         ince: 0,
         elektrik: 0,
+        sosyal_tesis: 0,
+        peyzaj: 0,
+        cevre_duzenleme: 0,
+        otopark: 0,
       };
       let total = 0;
-      SECTION_TABS.forEach(({ id: sec }) => {
-        const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec), sec);
+      let populatedSum = 0;
+      let populatedCount = 0;
+      const blockItemIds = blockInceIds.get(b.id);
+      const activeTabsForBlock = isOtherBlockName(b.name) ? OTHER_SECTION_TABS : SECTION_TABS;
+
+      ALL_SECTION_TABS.forEach(({ id: sec }) => {
+        const secItems = getBlockSectionItems(b.id, sec);
+        const res = calcSectionProgress(b, secItems, sec);
         sectionProgress[sec] = res.progress;
         total += res.total;
+        if (blockItemIds) {
+          const blockOnlyItems = secItems.filter((wi) => blockItemIds.has(wi.id));
+          if (blockOnlyItems.length > 0) {
+            const blockRes = calcSectionProgress(b, blockOnlyItems, sec);
+            populatedSum += blockRes.progress;
+            populatedCount++;
+          }
+        }
       });
-      const progress = SECTION_TABS.reduce(
+      const progress = activeTabsForBlock.reduce(
         (sum, { id: sec }) => sum + sectionProgress[sec] * SECTION_WEIGHTS[sec],
         0
       );
-      return { ...b, progress, total, sectionProgress };
+      const activeProgress = populatedCount > 0 ? populatedSum / populatedCount : 0;
+      return { ...b, progress, activeProgress, total, sectionProgress };
     });
-  }, [blocks, calcSectionProgress, getBlockSectionItems]);
+  }, [blocks, calcSectionProgress, getBlockSectionItems, blockInceIds]);
 
   const overall = useMemo(() => {
     return blockStats.length
@@ -488,6 +533,19 @@ function DashboardContent({
 
   const selectedBlock = blocks.find((b) => b.id === blockId);
   const selectedBlockStats = blockStats.find((b) => b.id === blockId);
+
+  useEffect(() => {
+    if (!selectedBlock) return;
+    const isOther = isOtherBlockName(selectedBlock.name);
+    if (isOther && !OTHER_SECTION_TABS.some((t) => t.id === activeSection)) {
+      const id = setTimeout(() => selectSection('sosyal_tesis'), 0);
+      return () => clearTimeout(id);
+    }
+    if (!isOther && !SECTION_TABS.some((t) => t.id === activeSection)) {
+      const id = setTimeout(() => selectSection('kaba'), 0);
+      return () => clearTimeout(id);
+    }
+  }, [selectedBlock, activeSection, selectSection]);
 
   const sectionItems = useMemo(() => {
     if (!selectedBlock) return [];
@@ -505,6 +563,10 @@ function DashboardContent({
         mekanik: 0,
         ince: 0,
         elektrik: 0,
+        sosyal_tesis: 0,
+        peyzaj: 0,
+        cevre_duzenleme: 0,
+        otopark: 0,
       };
     }
     return {
@@ -516,6 +578,10 @@ function DashboardContent({
       mekanik: getBlockSectionItems(selectedBlock.id, 'mekanik').length,
       ince: getBlockSectionItems(selectedBlock.id, 'ince').length,
       elektrik: getBlockSectionItems(selectedBlock.id, 'elektrik').length,
+      sosyal_tesis: getBlockSectionItems(selectedBlock.id, 'sosyal_tesis').length,
+      peyzaj: getBlockSectionItems(selectedBlock.id, 'peyzaj').length,
+      cevre_duzenleme: getBlockSectionItems(selectedBlock.id, 'cevre_duzenleme').length,
+      otopark: getBlockSectionItems(selectedBlock.id, 'otopark').length,
     };
   }, [selectedBlock, getBlockSectionItems]);
 
@@ -749,6 +815,8 @@ function DashboardContent({
           projectName={activeProject?.name ?? 'Proje'}
           overallProgress={overall}
           blockStats={blockStats}
+          workItems={workItems}
+          entries={entries}
         />
       )}
 
@@ -765,7 +833,7 @@ function DashboardContent({
       )}
 
       {activeTab === 'planner' && (
-        <ProjectTrackingView projectId={projectId} blocks={blockStats} />
+        <ProjectTrackingView projectId={projectId} blocks={blockStats} overall={overall} />
       )}
 
       {activeTab === 'panel' && (
@@ -803,6 +871,10 @@ function DashboardContent({
               mekanik: 0,
               ince: 0,
               elektrik: 0,
+              sosyal_tesis: 0,
+              peyzaj: 0,
+              cevre_duzenleme: 0,
+              otopark: 0,
             }
           }
           sectionCounts={sectionCounts}

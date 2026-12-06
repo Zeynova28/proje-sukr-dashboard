@@ -283,7 +283,15 @@ export function AgendaView({
       sourceDate: payload.sourceDate,
       createdAt: new Date().toISOString(),
     };
-    persistReminders([item, ...reminders]);
+    setReminders((prev) => {
+      const next = [item, ...prev];
+      try {
+        localStorage.setItem(remindersStorageKey, JSON.stringify(next));
+      } catch {
+        setErrorMsg('Hatırlatıcı kaydedilirken tarayıcı depolama hatası oluştu.');
+      }
+      return next;
+    });
   };
 
   const toggleReminderDone = (id: string) => {
@@ -342,6 +350,18 @@ export function AgendaView({
     if (isDayLocked(selectedDate, Boolean(entries[selectedDate]))) {
       setErrorMsg('Bu günün kaydı saat 03:00 itibarıyla kilitlenmiştir; düzenleme yapılamaz.');
       return;
+    }
+    if (remTitle.trim()) {
+      addReminderItem({
+        title: remTitle,
+        dueDate: remDate,
+        time: remTime,
+        priority: remPriority,
+        sourceDate: selectedDate,
+      });
+      setRemTitle('');
+      setRemTime('');
+      setRemPriority('normal');
     }
     const next = {
       ...entries,
@@ -418,7 +438,7 @@ export function AgendaView({
 
   return (
     <>
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <Card className="overflow-hidden">
         {/* Takvim Üst Çubuğu */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 px-4 py-3">

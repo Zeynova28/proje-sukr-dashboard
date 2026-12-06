@@ -255,12 +255,32 @@ function ErpModuleContent({
   );
 
   const navigateTab = (t: DashboardTab) => {
-    if (t === 'overview') router.push('/panel');
-    else if (t === 'matrix') router.push('/matris');
-    else if (t === 'weekly') router.push('/haftalik');
-    else if (t === 'contracts') router.push('/sozlesmeler');
-    else if (t === 'admin') router.push('/admin');
-    else router.push(`/moduller/${t}`);
+    const TAB_ROUTES: Partial<Record<DashboardTab, string>> = {
+      panel: '/panel',
+      overview: '/overview',
+      matrix: '/matris',
+      weekly: '/haftalik',
+      contracts: '/sozlesmeler',
+      cost: '/maliyet',
+      procurement: '/satin-alma',
+      agenda: '/ajanda',
+      agency: '/ajans',
+      tasks: '/gorevler',
+      support: '/destek',
+      planner: '/plan-editoru',
+      admin: '/admin',
+    };
+    const route = TAB_ROUTES[t];
+    if (route) {
+      if (t === 'admin') {
+        router.push('/admin');
+        return;
+      }
+      const code = activeProject?.code;
+      router.push(code ? `/${code}${route}` : route);
+      return;
+    }
+    router.push(`/moduller/${t}`);
   };
 
   const activeProject = projects.find((p) => p.id === projectId);
