@@ -33,6 +33,7 @@ export interface Project {
   location: string | null;
   start_date: string | null;
   end_date: string | null;
+  approved_budget?: number | null;
   status: string;
   created_at: string;
 }
@@ -90,6 +91,7 @@ export interface Contract {
   phone: string | null;
   status: 'completed' | 'remaining';
   amount: number | null;
+  paid_amount?: number | null;
 }
 
 export interface BlockNote {

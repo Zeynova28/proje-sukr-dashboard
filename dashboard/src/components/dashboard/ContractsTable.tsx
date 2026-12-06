@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Modal } from '@/components/ui/modal';
 import { CheckCircle2, ClipboardList, Clock, Phone, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ export interface ContractInput {
   scope: string;
   phone: string;
   amount: number | null;
+  paid_amount: number | null;
   status: 'completed' | 'remaining';
 }
 
@@ -51,6 +52,7 @@ export function ContractsTable({
   const [scope, setScope] = useState('');
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
   const [status, setStatus] = useState<'completed' | 'remaining'>('remaining');
 
   const openEdit = (c: Contract) => {
@@ -61,6 +63,11 @@ export function ContractsTable({
     setAmount(
       c.amount !== null && c.amount !== undefined && Number.isFinite(Number(c.amount))
         ? String(c.amount)
+        : ''
+    );
+    setPaidAmount(
+      c.paid_amount !== null && c.paid_amount !== undefined && Number.isFinite(Number(c.paid_amount))
+        ? String(c.paid_amount)
         : ''
     );
     setStatus(c.status);
@@ -75,6 +82,7 @@ export function ContractsTable({
       setScope('');
       setPhone('');
       setAmount('');
+      setPaidAmount('');
       setStatus('completed');
       setModalOpen(true);
       onCloseAddModal?.();
@@ -92,11 +100,17 @@ export function ContractsTable({
       const validAmount =
         parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 
+      const normPaid = paidAmount.trim().replace(/\s+/g, '').replace(',', '.');
+      const parsedPaid = normPaid === '' ? null : Number(normPaid);
+      const validPaid =
+        parsedPaid !== null && Number.isFinite(parsedPaid) && parsedPaid >= 0 ? parsedPaid : null;
+
       const payload: ContractInput = {
         contractor_name: contractorName.trim() || 'Belirlenmedi',
         scope: scope.trim(),
         phone: phone.trim(),
         amount: validAmount,
+        paid_amount: validPaid,
         status,
       };
       if (editing) {
@@ -176,13 +190,15 @@ export function ContractsTable({
                 <th className="px-4 py-2.5">Sözleşme Kapsamı</th>
                 <th className="px-4 py-2.5">İrtibat Numarası</th>
                 <th className="px-4 py-2.5 text-right">Sözleşme Bedeli</th>
+                <th className="px-4 py-2.5 text-right">Ödenen Bedel</th>
+                <th className="px-4 py-2.5 text-right">Kalan Bedel</th>
                 <th className="px-4 py-2.5 text-right sm:text-left">Durum</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-zinc-500 dark:text-zinc-400">
+                  <td colSpan={7} className="px-4 py-10 text-center text-zinc-500 dark:text-zinc-400">
                     <ClipboardList className="mr-1.5 inline h-4 w-4 text-zinc-400" />
                     Kayıtlı sözleşme bulunmuyor.
                   </td>
@@ -216,6 +232,25 @@ export function ContractsTable({
                         <span className="text-zinc-400 dark:text-zinc-600">—</span>
                       )}
                     </td>
+                    <td className="px-4 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                      {c.paid_amount !== null &&
+                      c.paid_amount !== undefined &&
+                      Number.isFinite(Number(c.paid_amount)) &&
+                      Number(c.paid_amount) > 0 ? (
+                        fmtCurrency(Number(c.paid_amount))
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-600">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
+                      {c.amount !== null &&
+                      c.amount !== undefined &&
+                      Number.isFinite(Number(c.amount)) ? (
+                        fmtCurrency(Math.max(0, Number(c.amount) - Number(c.paid_amount ?? 0)))
+                      ) : (
+                        <span className="text-zinc-400 dark:text-zinc-600">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-right sm:text-left">
                       <button
                         type="button"
@@ -243,26 +278,12 @@ export function ContractsTable({
       </Card>
 
       {/* Düzenleme / Ekleme Modalı */}
-      <AnimatePresence>
-        {modalOpen && (
-          <motion.div
-            key="contract-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => !saving && setModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="contract-modal-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
-            >
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        disabled={saving}
+        panelClassName="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
+      >
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -324,19 +345,35 @@ export function ContractsTable({
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
-                    Sözleşme Bedeli (₺)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="Örn: 1500000"
-                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                      Sözleşme Bedeli (₺)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="Örn: 1500000"
+                      className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
+                      Ödenen Bedel (₺)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={paidAmount}
+                      onChange={(e) => setPaidAmount(e.target.value)}
+                      placeholder="Örn: 500000"
+                      className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono text-zinc-900 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -402,10 +439,7 @@ export function ContractsTable({
                   </div>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Modal>
     </>
   );
 }

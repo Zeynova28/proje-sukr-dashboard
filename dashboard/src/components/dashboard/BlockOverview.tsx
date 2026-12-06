@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Modal } from '@/components/ui/modal';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
@@ -202,26 +202,14 @@ export function BlockOverview({
       </div>
 
       {/* Blok İş Notları 2 Kısımlı Popup Modal */}
-      <AnimatePresence>
+      <Modal
+        open={Boolean(editingBlock)}
+        onClose={() => setEditingBlock(null)}
+        disabled={saving}
+        panelClassName="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
+      >
         {editingBlock && (
-          <motion.div
-            key="block-notes-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => !saving && setEditingBlock(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="block-notes-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
-            >
+          <>
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -365,10 +353,9 @@ export function BlockOverview({
                   </div>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </Modal>
     </>
   );
 }

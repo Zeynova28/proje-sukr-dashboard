@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Modal } from '@/components/ui/modal';
 import {
   AlertTriangle,
   Bell,
@@ -752,25 +752,13 @@ export function AgendaView({
       </div>
 
       {/* Gün Detayı / Şantiye Günlüğü Popup Modalı (Tema Uyumlu & Tablı) */}
-      <AnimatePresence>
+      <Modal
+        open={Boolean(selectedDate)}
+        onClose={() => setSelectedDate(null)}
+        panelClassName="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
+      >
         {selectedDate && (
-          <motion.div
-            key="agenda-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSelectedDate(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-3 sm:p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="agenda-modal-panel"
-              initial={{ opacity: 0, scale: 0.97, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
-            >
+          <>
               {/* Modal Başlık */}
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1380,10 +1368,9 @@ export function AgendaView({
                   </div>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </Modal>
     </>
   );
 }

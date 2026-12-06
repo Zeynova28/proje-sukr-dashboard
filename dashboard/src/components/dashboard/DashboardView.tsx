@@ -111,6 +111,12 @@ function DashboardContent({
   const [addAgendaModalOpen, setAddAgendaModalOpen] = useState(false);
   const [addAgencyModalOpen, setAddAgencyModalOpen] = useState(false);
 
+  const closeAddItemModal = useCallback(() => setAddItemModalOpen(false), []);
+  const closeAddContractModal = useCallback(() => setAddContractModalOpen(false), []);
+  const closeAddProcurementModal = useCallback(() => setAddProcurementModalOpen(false), []);
+  const closeAddAgendaModal = useCallback(() => setAddAgendaModalOpen(false), []);
+  const closeAddAgencyModal = useCallback(() => setAddAgencyModalOpen(false), []);
+
   const selectProject = useCallback((id: string | null) => {
     setProjectId(id);
     if (typeof window !== 'undefined') {
@@ -595,6 +601,7 @@ function DashboardContent({
         scope: input.scope,
         phone: input.phone || null,
         amount: input.amount,
+        paid_amount: input.paid_amount,
         status: input.status,
       })
       .select()
@@ -611,6 +618,7 @@ function DashboardContent({
         scope: input.scope,
         phone: input.phone || null,
         amount: input.amount,
+        paid_amount: input.paid_amount,
         status: input.status,
       })
       .eq('id', id)
@@ -890,7 +898,7 @@ function DashboardContent({
           onDeleteWorkItem={handleDeleteWorkItem}
           searchQuery={headerSearch}
           addModalOpen={addItemModalOpen}
-          onCloseAddModal={() => setAddItemModalOpen(false)}
+          onCloseAddModal={closeAddItemModal}
         />
       )}
 
@@ -901,7 +909,7 @@ function DashboardContent({
           contracts={contracts}
           searchQuery={headerSearch}
           addModalOpen={addContractModalOpen}
-          onCloseAddModal={() => setAddContractModalOpen(false)}
+          onCloseAddModal={closeAddContractModal}
           onAddContract={handleAddContract}
           onUpdateContract={handleUpdateContract}
           onDeleteContract={handleDeleteContract}
@@ -922,7 +930,7 @@ function DashboardContent({
           blocks={blocks}
           searchQuery={headerSearch}
           addModalOpen={addProcurementModalOpen}
-          onCloseAddModal={() => setAddProcurementModalOpen(false)}
+          onCloseAddModal={closeAddProcurementModal}
         />
       )}
 
@@ -931,7 +939,7 @@ function DashboardContent({
           project={activeProject}
           searchQuery={headerSearch}
           addModalOpen={addAgendaModalOpen}
-          onCloseAddModal={() => setAddAgendaModalOpen(false)}
+          onCloseAddModal={closeAddAgendaModal}
         />
       )}
 
@@ -942,7 +950,7 @@ function DashboardContent({
           profile={profile}
           searchQuery={headerSearch}
           addModalOpen={addAgencyModalOpen}
-          onCloseAddModal={() => setAddAgencyModalOpen(false)}
+          onCloseAddModal={closeAddAgencyModal}
         />
       )}
     </AppShell>

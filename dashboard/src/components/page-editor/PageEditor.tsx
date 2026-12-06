@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Modal } from '@/components/ui/modal';
 import {
   createAboutTemplateBlocks,
   createBlock,
@@ -272,6 +273,111 @@ export function PageEditor({ onNotify }: { onNotify?: (message: string) => void 
 
   const selectedBlock = currentPage ? findBlockById(currentPage.blocks, selectedBlockId) : null;
 
+  const newPageModal = (
+    <Modal
+      open={newPageOpen}
+      onClose={() => setNewPageOpen(false)}
+      panelClassName="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4 text-xs"
+    >
+      <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+        <div>
+          <h3 className="text-sm font-semibold">Yeni Sayfa Oluştur</h3>
+          <p className="text-[11px] text-zinc-500">
+            Bauia görsel blok editörü ile yeni kurumsal veya yasal sayfa
+          </p>
+        </div>
+        <Button type="button" variant="ghost" size="icon" onClick={() => setNewPageOpen(false)}>
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <label className="mb-1 block font-medium">Sayfa Başlığı *</label>
+          <input
+            type="text"
+            value={newPageTitle}
+            onChange={(e) => {
+              setNewPageTitle(e.target.value);
+              setNewPageSlug(
+                e.target.value
+                  .toLowerCase()
+                  .replace(/ğ/g, 'g')
+                  .replace(/ü/g, 'u')
+                  .replace(/ş/g, 's')
+                  .replace(/ı/g, 'i')
+                  .replace(/ö/g, 'o')
+                  .replace(/ç/g, 'c')
+                  .replace(/\s+/g, '-')
+                  .replace(/[^a-z0-9-]/g, '')
+              );
+            }}
+            placeholder="Örn: KVKK Başvuru Formu"
+            className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block font-medium">URL Slug *</label>
+          <input
+            type="text"
+            value={newPageSlug}
+            onChange={(e) => setNewPageSlug(e.target.value)}
+            placeholder="kvkk-basvuru-formu"
+            className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono"
+          />
+          <p className="mt-1 font-mono text-[10px] text-zinc-500">
+            Canlı yol: {publicPathForCmsPage(newPageSlug || 'slug')}
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block font-medium">Başlangıç Şablonu</label>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'about', label: 'Kurumsal', icon: Layout },
+                { id: 'legal', label: 'Yasal Metin', icon: ShieldCheck },
+                { id: 'blank', label: 'Boş Sayfa', icon: FileText },
+              ] as const
+            ).map((tpl) => {
+              const Icon = tpl.icon;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => setNewPageTemplate(tpl.id)}
+                  className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-[11px] font-medium transition cursor-pointer ${
+                    newPageTemplate === tpl.id
+                      ? 'border-blue-600 bg-blue-50/70 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {tpl.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+        <Button type="button" variant="outline" size="sm" onClick={() => setNewPageOpen(false)}>
+          İptal
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!newPageTitle.trim() || !newPageSlug.trim()}
+          onClick={() => void createPage()}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Oluştur &amp; Düzenle
+        </Button>
+      </div>
+    </Modal>
+  );
+
   // ── MOD 1: SAYFA YÖNETİCİSİ LİSTE GÖRÜNÜMÜ ──
   if (!isEditing || !currentPage) {
     return (
@@ -289,120 +395,14 @@ export function PageEditor({ onNotify }: { onNotify?: (message: string) => void 
           onDelete={(id) => void deletePage(id)}
           onTogglePublish={(page) => void togglePublish(page)}
         />
-
-        {newPageOpen && (
-          <div
-            onClick={() => setNewPageOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-[2px]"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4 text-xs"
-            >
-              <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
-                <div>
-                  <h3 className="text-sm font-semibold">Yeni Sayfa Oluştur</h3>
-                  <p className="text-[11px] text-zinc-500">
-                    Bauia görsel blok editörü ile yeni kurumsal veya yasal sayfa
-                  </p>
-                </div>
-                <Button variant="ghost" size="icon" onClick={() => setNewPageOpen(false)}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="mb-1 block font-medium">Sayfa Başlığı *</label>
-                  <input
-                    type="text"
-                    value={newPageTitle}
-                    onChange={(e) => {
-                      setNewPageTitle(e.target.value);
-                      setNewPageSlug(
-                        e.target.value
-                          .toLowerCase()
-                          .replace(/ğ/g, 'g')
-                          .replace(/ü/g, 'u')
-                          .replace(/ş/g, 's')
-                          .replace(/ı/g, 'i')
-                          .replace(/ö/g, 'o')
-                          .replace(/ç/g, 'c')
-                          .replace(/\s+/g, '-')
-                          .replace(/[^a-z0-9-]/g, '')
-                      );
-                    }}
-                    placeholder="Örn: KVKK Başvuru Formu"
-                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-medium">URL Slug *</label>
-                  <input
-                    type="text"
-                    value={newPageSlug}
-                    onChange={(e) => setNewPageSlug(e.target.value)}
-                    placeholder="kvkk-basvuru-formu"
-                    className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 font-mono"
-                  />
-                  <p className="mt-1 font-mono text-[10px] text-zinc-500">
-                    Canlı yol: {publicPathForCmsPage(newPageSlug || 'slug')}
-                  </p>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block font-medium">Başlangıç Şablonu</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        { id: 'about', label: 'Kurumsal', icon: Layout },
-                        { id: 'legal', label: 'Yasal Metin', icon: ShieldCheck },
-                        { id: 'blank', label: 'Boş Sayfa', icon: FileText },
-                      ] as const
-                    ).map((tpl) => {
-                      const Icon = tpl.icon;
-                      return (
-                        <button
-                          key={tpl.id}
-                          type="button"
-                          onClick={() => setNewPageTemplate(tpl.id)}
-                          className={`flex flex-col items-center gap-1.5 rounded-xl border p-3 text-[11px] font-medium transition cursor-pointer ${
-                            newPageTemplate === tpl.id
-                              ? 'border-blue-600 bg-blue-50/70 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                              : 'border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                          {tpl.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
-                <Button variant="outline" size="sm" onClick={() => setNewPageOpen(false)}>
-                  İptal
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={!newPageTitle.trim() || !newPageSlug.trim()}
-                  onClick={() => void createPage()}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Oluştur & Düzenle
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
+        {newPageModal}
       </>
     );
   }
 
   // ── MOD 2: BAUIA TARZI GÖRSEL BLOK SAYFA EDİTÖRÜ ──
   return (
+    <>
     <div className="flex h-[78vh] min-h-[600px] flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
       {/* Üst Editör Çubuğu */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 px-3">
@@ -680,5 +680,7 @@ export function PageEditor({ onNotify }: { onNotify?: (message: string) => void 
         )}
       </div>
     </div>
+    {newPageModal}
+    </>
   );
 }

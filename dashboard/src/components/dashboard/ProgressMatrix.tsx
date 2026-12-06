@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Modal } from '@/components/ui/modal';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -391,26 +391,12 @@ export function ProgressMatrix({
       </Card>
 
       {/* Yeni İmalat Kalemi Ekleme Popup Modalı */}
-      <AnimatePresence>
-        {addModalOpen && (
-          <motion.div
-            key="add-workitem-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => !savingItem && onCloseAddModal?.()}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="add-workitem-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
-            >
+      <Modal
+        open={addModalOpen}
+        onClose={() => onCloseAddModal?.()}
+        disabled={savingItem}
+        panelClassName="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
+      >
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -546,32 +532,17 @@ export function ProgressMatrix({
                   </Button>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Modal>
 
       {/* Ortada Açılan Animasyonlu Düzenleme Popup Modalı */}
-      <AnimatePresence>
+      <Modal
+        open={Boolean(editingItem)}
+        onClose={() => setEditingItemId(null)}
+        disabled={savingItem}
+        panelClassName="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
+      >
         {editingItem && (
-          <motion.div
-            key="workitem-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => setEditingItemId(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="workitem-modal-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl"
-            >
+          <>
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -710,10 +681,9 @@ export function ProgressMatrix({
                   </div>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </Modal>
     </>
   );
 }

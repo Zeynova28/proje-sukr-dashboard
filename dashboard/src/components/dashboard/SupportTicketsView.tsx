@@ -17,6 +17,7 @@ import {
   type TicketComment,
   type TicketStatus,
 } from '@/lib/supabase';
+import { Modal } from '@/components/ui/modal';
 
 interface SupportTicketsViewProps {
   projectId: string | null;
@@ -427,12 +428,12 @@ export function SupportTicketsView({ projectId, profile }: SupportTicketsViewPro
       </div>
 
       {/* Yeni Destek Talebi Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-          <form
-            onSubmit={handleCreate}
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xl space-y-3"
-          >
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xl"
+      >
+        <form onSubmit={handleCreate} className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
                 Yeni Destek Talebi
@@ -520,8 +521,7 @@ export function SupportTicketsView({ projectId, profile }: SupportTicketsViewPro
               </button>
             </div>
           </form>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

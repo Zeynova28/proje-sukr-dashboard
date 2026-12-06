@@ -26,8 +26,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { ProfileSettingsModal } from '@/components/auth/ProfileSettingsModal';
+import { Modal } from '@/components/ui/modal';
 import { supabase, type Profile, type Project } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
 import { PlanGuard } from '@/components/auth/PlanGuard';
@@ -770,24 +770,14 @@ function OverviewContent({ profile }: { profile: Profile }) {
       </main>
 
       {/* Proje Düzenleme Popup Modalı */}
-      <AnimatePresence>
+      <Modal
+        open={Boolean(editingProject)}
+        onClose={() => setEditingProject(null)}
+        disabled={savingEdit}
+        panelClassName="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
+      >
         {editingProject && (
-          <motion.div
-            key="edit-project-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => !savingEdit && setEditingProject(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="edit-project-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
-            >
+          <>
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold">Proje Ayarları</h3>
@@ -966,30 +956,17 @@ function OverviewContent({ profile }: { profile: Profile }) {
                   </div>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
+          </>
         )}
-      </AnimatePresence>
+      </Modal>
 
       {/* Yeni Proje Oluşturma Popup Modalı */}
-      <AnimatePresence>
-        {createOpen && (
-          <motion.div
-            key="create-project-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => !creatingProject && setCreateOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="create-project-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
-            >
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        disabled={creatingProject}
+        panelClassName="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
+      >
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold">Yeni Proje Oluştur</h3>
@@ -1181,10 +1158,7 @@ function OverviewContent({ profile }: { profile: Profile }) {
                   </Button>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Modal>
 
       <ProfileSettingsModal
         open={profileOpen}

@@ -83,6 +83,7 @@ import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 
 type AdminTab =
   | 'overview'
@@ -1751,24 +1752,12 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
       </main>
 
       {/* Kullanıcı Oluştur / Düzenle Popup Modalı */}
-      <AnimatePresence>
-        {userModalOpen && (
-          <motion.div
-            key="admin-user-modal-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => !savingUser && setUserModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-3 sm:p-4 backdrop-blur-[2px]"
-          >
-            <motion.div
-              key="admin-user-modal-panel"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
-            >
+      <Modal
+        open={userModalOpen}
+        onClose={() => setUserModalOpen(false)}
+        disabled={savingUser}
+        panelClassName="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl"
+      >
               <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 px-5 py-3.5">
                 <div>
                   <h3 className="text-sm font-semibold">
@@ -1991,10 +1980,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
                   </Button>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </Modal>
     </div>
   );
 }

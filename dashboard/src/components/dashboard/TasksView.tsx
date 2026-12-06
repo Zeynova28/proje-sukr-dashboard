@@ -22,6 +22,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '@/lib/supabase';
+import { Modal } from '@/components/ui/modal';
 
 interface TasksViewProps {
   projectId: string | null;
@@ -564,12 +565,16 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
       )}
 
       {/* Yeni Görev / Düzenle Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-          <form
-            onSubmit={handleSave}
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xl space-y-3"
-          >
+      <Modal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingTask(null);
+        }}
+        disabled={saving}
+        panelClassName="w-full max-w-md rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-xl"
+      >
+        <form onSubmit={handleSave} className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-blue-600" />
@@ -716,8 +721,7 @@ export function TasksView({ projectId, blocks, defaultAssignee = '' }: TasksView
               </div>
             </div>
           </form>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 }

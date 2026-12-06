@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -24,6 +24,10 @@ export function PlanGuard({
   requireAdmin?: boolean;
 }) {
   const router = useRouter();
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export function PlanGuard({
       } = await supabase.auth.getSession();
 
       if (!session?.user) {
-        router.replace('/giris');
+        routerRef.current.replace('/giris');
         return;
       }
 
@@ -65,7 +69,7 @@ export function PlanGuard({
     return () => {
       active = false;
     };
-  }, [router]);
+  }, []);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
