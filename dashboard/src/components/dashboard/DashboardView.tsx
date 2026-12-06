@@ -677,12 +677,15 @@ function DashboardContent({
       }
       activeTab={activeTab}
       onSelectTab={(t) => {
+        if (t === 'depo') {
+          router.push('/materials/overview');
+          return;
+        }
         if (
           [
             'hakedis',
             'butce',
             'satinalma',
-            'depo',
             'saha',
             'teknik-ofis',
             'ihale',

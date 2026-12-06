@@ -373,8 +373,8 @@ function SidebarContent({
         <button
           type="button"
           title={compact ? 'Malzeme ve Stok' : undefined}
-          onClick={() => handleNav('procurement')}
-          className={navBtnClass(false)}
+          onClick={() => handleNav('depo')}
+          className={navBtnClass(activeTab === 'depo')}
         >
           <Package className="h-4 w-4 shrink-0 opacity-90" />
           {!compact && <span className="truncate">Malzeme ve Stok</span>}

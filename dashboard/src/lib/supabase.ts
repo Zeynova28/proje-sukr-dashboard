@@ -284,3 +284,100 @@ export interface ModuleRecord {
   notes: string | null;
   created_at: string;
 }
+
+export interface MaterialCategory {
+  id: string;
+  project_id: string | null;
+  parent_id: string | null;
+  code: string;
+  name: string;
+  description: string | null;
+  tech_template: string[];
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface MaterialUnit {
+  id: string;
+  code: string;
+  name: string;
+  unit_type: string;
+  symbol: string;
+  precision: number;
+  is_base: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface MaterialUnitConversion {
+  id: string;
+  from_unit_id: string;
+  to_unit_id: string;
+  factor: number;
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export type WarehouseType = 'ana' | 'saha' | 'blok' | 'karantina' | 'iade';
+
+export interface Warehouse {
+  id: string;
+  project_id: string;
+  block_id: string | null;
+  code: string;
+  name: string;
+  warehouse_type: WarehouseType;
+  address: string | null;
+  manager_name: string | null;
+  capacity: string | null;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface WarehouseLocation {
+  id: string;
+  warehouse_id: string;
+  parent_id: string | null;
+  code: string;
+  name: string;
+  storage_type: string | null;
+  capacity: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Material {
+  id: string;
+  project_id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  category_id: string | null;
+  sub_category_id: string | null;
+  material_type: 'sarfi' | 'demirbas' | 'yari_mamul' | 'hizmet';
+  brand: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  barcode: string | null;
+  qr_code: string | null;
+  tech_specs: Record<string, string>;
+  base_unit_id: string | null;
+  alt_unit_id: string | null;
+  conversion_factor: number;
+  min_stock: number;
+  max_stock: number;
+  critical_level: number;
+  default_warehouse_id: string | null;
+  track_lot: boolean;
+  track_expiry: boolean;
+  require_qc: boolean;
+  default_supplier: string | null;
+  lead_time_days: number;
+  min_order_qty: number;
+  cost_code: string | null;
+  is_active: boolean;
+  created_at: string;
+}
