@@ -1,5 +1,5 @@
-import { DashboardView } from '@/components/dashboard/DashboardView';
+import { HakedisView } from '@/components/hakedis/HakedisView';
 
 export default function ContractsPage() {
-  return <DashboardView activeTab="contracts" />;
+  return <HakedisView />;
 }
