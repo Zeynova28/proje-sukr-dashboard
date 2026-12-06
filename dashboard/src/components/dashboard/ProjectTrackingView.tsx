@@ -1,63 +1,54 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, CheckCircle2, Compass, Lock, RotateCw } from 'lucide-react';
-import type { Block } from '@/lib/supabase';
+import { Building2, CheckCircle2, Compass, Link2, Lock, RotateCw } from 'lucide-react';
+import type { Block, WorkSection } from '@/lib/supabase';
+
+export interface TrackingBlock extends Block {
+  sectionProgress?: Record<WorkSection, number>;
+}
 
 interface ProjectTrackingViewProps {
   projectId: string | null;
-  blocks: Block[];
+  blocks: TrackingBlock[];
 }
 
 interface StageDefinition {
-  id: string;
+  id: WorkSection | 'teslim';
   order: number;
   title: string;
   image: string;
+  linkedSection?: WorkSection;
 }
 
 const STAGES: StageDefinition[] = [
-  { id: 'hafriyat', order: 1, title: '1. Hafriyat', image: '/images/stages/stage-1.jpg' },
-  { id: 'temel', order: 2, title: '2. Temel', image: '/images/stages/stage-2.jpg' },
-  { id: 'kaba', order: 3, title: '3. Kaba İnşaat', image: '/images/stages/stage-3.jpg' },
-  { id: 'duvar', order: 4, title: '4. Duvar', image: '/images/stages/stage-4.jpg' },
-  { id: 'cati', order: 5, title: '5. Çatı', image: '/images/stages/stage-5.jpg' },
-  { id: 'mekanik', order: 6, title: '6. Mekanik', image: '/images/stages/stage-6.jpg' },
-  { id: 'ince', order: 7, title: '7. İnce İşler', image: '/images/stages/stage-7.jpg' },
-  { id: 'elektrik', order: 8, title: '8. Elektrik', image: '/images/stages/stage-8.jpg' },
+  { id: 'hafriyat', order: 1, title: '1. Hafriyat', image: '/images/stages/stage-1.jpg', linkedSection: 'hafriyat' },
+  { id: 'temel', order: 2, title: '2. Temel', image: '/images/stages/stage-2.jpg', linkedSection: 'temel' },
+  { id: 'kaba', order: 3, title: '3. Kaba İnşaat', image: '/images/stages/stage-3.jpg', linkedSection: 'kaba' },
+  { id: 'duvar', order: 4, title: '4. Duvar', image: '/images/stages/stage-4.jpg', linkedSection: 'duvar' },
+  { id: 'cati', order: 5, title: '5. Çatı', image: '/images/stages/stage-5.jpg', linkedSection: 'cati' },
+  { id: 'mekanik', order: 6, title: '6. Mekanik', image: '/images/stages/stage-6.jpg', linkedSection: 'mekanik' },
+  { id: 'ince', order: 7, title: '7. İnce İşler', image: '/images/stages/stage-7.jpg', linkedSection: 'ince' },
+  { id: 'elektrik', order: 8, title: '8. Elektrik', image: '/images/stages/stage-8.jpg', linkedSection: 'elektrik' },
   { id: 'teslim', order: 9, title: '9. Teslim', image: '/images/stages/stage-9.jpg' },
 ];
 
-type BlockStageMap = Record<string, Record<string, number>>;
-
-const DEFAULT_STAGE_PROGRESS: Record<string, number> = {
-  hafriyat: 100,
-  temel: 100,
-  kaba: 100,
-  duvar: 55,
-  cati: 0,
-  mekanik: 0,
-  ince: 0,
-  elektrik: 0,
-  teslim: 0,
-};
-
 export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewProps) {
   const storageKey = projectId
-    ? `proje_sukr_stage_progress_${projectId}`
-    : 'proje_sukr_stage_progress_default';
+    ? `proje_sukr_teslim_progress_${projectId}`
+    : 'proje_sukr_teslim_progress_default';
 
   const [selectedBlockId, setSelectedBlockId] = useState<string>('');
-  const [progressMap, setProgressMap] = useState<BlockStageMap>({});
-  const [editingStageId, setEditingStageId] = useState<string | null>(null);
+  const [manualTeslimMap, setManualTeslimMap] = useState<Record<string, number>>({});
+  const [editingTeslim, setEditingTeslim] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => {
       try {
         const raw = localStorage.getItem(storageKey);
-        setProgressMap(raw ? (JSON.parse(raw) as BlockStageMap) : {});
+        setManualTeslimMap(raw ? (JSON.parse(raw) as Record<string, number>) : {});
       } catch {
-        setProgressMap({});
+        setManualTeslimMap({});
       }
     }, 0);
     return () => clearTimeout(id);
@@ -75,41 +66,37 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
     [blocks, activeBlockId]
   );
 
-  const getBlockStages = (blockId: string, blockIdx: number): Record<string, number> => {
-    if (progressMap[blockId]) return progressMap[blockId];
-    return blockIdx === 0 ? DEFAULT_STAGE_PROGRESS : {};
+  const getStagePercent = (block: TrackingBlock, stage: StageDefinition): number => {
+    if (stage.linkedSection) {
+      const ratio = block.sectionProgress?.[stage.linkedSection] ?? 0;
+      return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    }
+    // 9. Teslim: ilk 8 aşamanın tamamı %100 ise otomatik %100, değilse varsa manuel değer
+    const first8 = STAGES.slice(0, 8);
+    const allDone = first8.every((s) => {
+      const ratio = s.linkedSection ? block.sectionProgress?.[s.linkedSection] ?? 0 : 0;
+      return Math.round(ratio * 100) >= 100;
+    });
+    if (allDone) return 100;
+    return manualTeslimMap[block.id] ?? 0;
   };
 
-  const getBlockOverall = (blockId: string, blockIdx: number): number => {
-    const stages = getBlockStages(blockId, blockIdx);
-    const sum = STAGES.reduce((acc, s) => acc + (stages[s.id] ?? 0), 0);
+  const getBlockOverall = (block: TrackingBlock): number => {
+    const sum = STAGES.reduce((acc, s) => acc + getStagePercent(block, s), 0);
     return Math.round(sum / STAGES.length);
   };
 
-  const activeBlockIdx = blocks.findIndex((b) => b.id === activeBlockId);
-  const activeStages = activeBlockId
-    ? getBlockStages(activeBlockId, Math.max(0, activeBlockIdx))
-    : {};
-  const activeOverall = activeBlockId
-    ? getBlockOverall(activeBlockId, Math.max(0, activeBlockIdx))
-    : 0;
+  const activeOverall = activeBlock ? getBlockOverall(activeBlock) : 0;
 
-  const updateStageProgress = (stageId: string, value: number) => {
-    if (!activeBlockId) return;
+  const updateTeslimProgress = (value: number) => {
+    if (!activeBlock) return;
     const clamped = Math.max(0, Math.min(100, Math.round(value)));
-    const currentStages = getBlockStages(activeBlockId, Math.max(0, activeBlockIdx));
-    const nextMap: BlockStageMap = {
-      ...progressMap,
-      [activeBlockId]: {
-        ...currentStages,
-        [stageId]: clamped,
-      },
-    };
-    setProgressMap(nextMap);
+    const next = { ...manualTeslimMap, [activeBlock.id]: clamped };
+    setManualTeslimMap(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(nextMap));
+      localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
   };
 
@@ -134,7 +121,7 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
               Proje Takibi
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Blok bazlı inşaat aşamalarını ve tamamlanma durumunu takip edin.
+              İmalat Takibi verilerine bağlı blok bazlı görsel aşama onayları.
             </p>
           </div>
         </div>
@@ -165,16 +152,16 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
           <span className="px-1.5 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
             Blok Seçimi:
           </span>
-          {blocks.map((block, idx) => {
+          {blocks.map((block) => {
             const isSelected = block.id === activeBlockId;
-            const pct = getBlockOverall(block.id, idx);
+            const pct = getBlockOverall(block);
             return (
               <button
                 key={block.id}
                 type="button"
                 onClick={() => {
                   setSelectedBlockId(block.id);
-                  setEditingStageId(null);
+                  setEditingTeslim(false);
                 }}
                 className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                   isSelected
@@ -207,19 +194,25 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
       {activeBlock && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {STAGES.map((stage) => {
-            const pct = activeStages[stage.id] ?? 0;
+            const pct = getStagePercent(activeBlock, stage);
             const isCompleted = pct >= 100;
             const isInProgress = pct > 0 && pct < 100;
-            const isEditing = editingStageId === stage.id;
+            const isTeslim = stage.id === 'teslim';
 
             return (
               <div
                 key={stage.id}
-                onClick={() => setEditingStageId(isEditing ? null : stage.id)}
-                className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all cursor-pointer ${
-                  isInProgress || isEditing
+                onClick={() => {
+                  if (isTeslim) setEditingTeslim((v) => !v);
+                }}
+                className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all ${
+                  isTeslim ? 'cursor-pointer' : ''
+                } ${
+                  isInProgress || (isTeslim && editingTeslim)
                     ? 'border-2 border-blue-500 shadow-md shadow-blue-500/10'
-                    : 'border border-slate-200/90 dark:border-zinc-800 shadow-xs hover:shadow-md'
+                    : isCompleted
+                    ? 'border border-emerald-200 dark:border-emerald-900/60 shadow-xs'
+                    : 'border border-slate-200/90 dark:border-zinc-800 shadow-xs'
                 }`}
               >
                 {/* Aşama Görseli */}
@@ -232,16 +225,32 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
                       pct === 0 ? 'opacity-85' : ''
                     }`}
                   />
-                  <span className="absolute right-2 top-2 rounded-md bg-zinc-900/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                  <span
+                    className={`absolute right-2 top-2 rounded-md px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs ${
+                      isCompleted
+                        ? 'bg-emerald-600/90'
+                        : isInProgress
+                        ? 'bg-amber-500/90'
+                        : 'bg-zinc-900/75'
+                    }`}
+                  >
                     %{pct}
                   </span>
                 </div>
 
                 {/* Başlık ve Durum İkonu */}
-                <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
-                    {stage.title}
-                  </h3>
+                <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-50">
+                      {stage.title}
+                    </h3>
+                    <div className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                      <Link2 className="h-2.5 w-2.5" />
+                      {stage.linkedSection
+                        ? 'İmalat Takibine Bağlı'
+                        : 'Tüm aşamalar bitince otomatik onaylanır'}
+                    </div>
+                  </div>
 
                   {isCompleted ? (
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
@@ -266,15 +275,15 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
                   />
                 </div>
 
-                {/* Kart Tıklandığında Hızlı İlerleme Ayarlayıcı */}
-                {isEditing && (
+                {/* Teslim Kartı İçin Manuel Ayar */}
+                {isTeslim && editingTeslim && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="mt-3 space-y-2 border-t border-slate-100 dark:border-zinc-800 pt-3"
                   >
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-medium text-slate-600 dark:text-zinc-400">
-                        {activeBlock.name} — İlerleme Ayarla
+                        {activeBlock.name} — Teslim Durumu
                       </span>
                       <span className="font-bold text-blue-600 dark:text-blue-400">%{pct}</span>
                     </div>
@@ -284,7 +293,7 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
                       max={100}
                       step={5}
                       value={pct}
-                      onChange={(e) => updateStageProgress(stage.id, Number(e.target.value))}
+                      onChange={(e) => updateTeslimProgress(Number(e.target.value))}
                       className="w-full accent-blue-600 cursor-pointer"
                     />
                     <div className="flex flex-wrap gap-1">
@@ -292,7 +301,7 @@ export function ProjectTrackingView({ projectId, blocks }: ProjectTrackingViewPr
                         <button
                           key={preset}
                           type="button"
-                          onClick={() => updateStageProgress(stage.id, preset)}
+                          onClick={() => updateTeslimProgress(preset)}
                           className={`rounded-md px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
                             pct === preset
                               ? 'bg-blue-600 text-white'

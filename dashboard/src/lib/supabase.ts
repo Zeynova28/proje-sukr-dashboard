@@ -45,7 +45,15 @@ export interface Block {
   sort_order: number;
 }
 
-export type WorkSection = 'hafriyat' | 'kaba' | 'ince' | 'mekanik' | 'elektrik';
+export type WorkSection =
+  | 'hafriyat'
+  | 'temel'
+  | 'kaba'
+  | 'duvar'
+  | 'cati'
+  | 'mekanik'
+  | 'ince'
+  | 'elektrik';
 
 export interface WorkItem {
   id: string;

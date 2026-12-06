@@ -6,7 +6,7 @@ import { Check, Plus, Trash2, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { SECTION_TABS, UNIT_OPTIONS } from '@/lib/workItemTemplates';
+import { isSingleFloorSection, SECTION_TABS, UNIT_OPTIONS } from '@/lib/workItemTemplates';
 import type { Block, ProgressEntry, WorkItem, WorkSection } from '@/lib/supabase';
 
 export interface NewWorkItemInput {
@@ -126,9 +126,10 @@ export function ProgressMatrix({
     [visibleSectionItems, selectedBlock, entryIndex]
   );
 
-  // Hafriyat ve Tekil İşler için tek kolon (Tamamlanma) göstereceğiz
-  const displayFloors = activeSection === 'hafriyat' 
-    ? ['TAMAMLANMA'] 
+  // Hafriyat, Temel ve Çatı için tek kolon (TAMAMLANMA) göstereceğiz
+  const singleFloorMode = isSingleFloorSection(activeSection);
+  const displayFloors = singleFloorMode
+    ? ['TAMAMLANMA']
     : selectedBlock?.floors || [];
 
   const startEdit = (wi: WorkItem) => {
@@ -285,8 +286,7 @@ export function ProgressMatrix({
                   const floorAvg = displayFloors.length && selectedBlock
                     ? displayFloors.reduce(
                         (sum, fl) => {
-                          // Hafriyat için her zaman ilk katı kullan
-                          const actualFloor = activeSection === 'hafriyat' ? selectedBlock.floors[0] || 'TÜM KATLAR' : fl;
+                          const actualFloor = singleFloorMode ? selectedBlock.floors[0] || 'TAMAMLANMA' : fl;
                           return sum + Number(entryIndex.get(`${selectedBlock.id}|${wi.id}|${actualFloor}`)?.completion_rate ?? 0);
                         },
                         0
@@ -320,8 +320,10 @@ export function ProgressMatrix({
                         </td>
                         <td className="px-3 py-2 text-center font-mono text-zinc-700 dark:text-zinc-300">{fmtWeight(weight)}</td>
                         {displayFloors.map((fl) => {
-                          // Hafriyat için her zaman ilk katı kullan
-                          const actualFloor = activeSection === 'hafriyat' && selectedBlock ? selectedBlock.floors[0] || 'TÜM KATLAR' : fl;
+                          const actualFloor =
+                            singleFloorMode && selectedBlock
+                              ? selectedBlock.floors[0] || 'TAMAMLANMA'
+                              : fl;
                           const entry = selectedBlock ? entryIndex.get(`${selectedBlock.id}|${wi.id}|${actualFloor}`) : undefined;
                           const isDone = Number(entry?.completion_rate ?? 0) >= 1;
 
@@ -332,11 +334,9 @@ export function ProgressMatrix({
                                   type="checkbox"
                                   checked={isDone}
                                   onChange={() => {
-                                    // Hafriyat için tüm katları aynı anda güncelle
-                                    if (activeSection === 'hafriyat' && selectedBlock) {
-                                      // Tüm katlar için aynı entry'yi güncelle
-                                      const actualFloor = selectedBlock.floors[0] || 'TÜM KATLAR';
-                                      onToggleCell(entry, selectedBlock.id, wi.id, actualFloor);
+                                    if (singleFloorMode && selectedBlock) {
+                                      const targetFloor = selectedBlock.floors[0] || 'TAMAMLANMA';
+                                      onToggleCell(entry, selectedBlock.id, wi.id, targetFloor);
                                     } else if (selectedBlock) {
                                       onToggleCell(entry, selectedBlock.id, wi.id, fl);
                                     }

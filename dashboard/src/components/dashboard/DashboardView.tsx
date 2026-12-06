@@ -17,7 +17,7 @@ import {
   WeeklySnapshot,
 } from '@/lib/supabase';
 import { importProject } from '@/lib/importProject';
-import { ensureStandardWorkItems } from '@/lib/workItemTemplates';
+import { ensureStandardWorkItems, isSingleFloorSection, SECTION_TABS } from '@/lib/workItemTemplates';
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { PlanGuard } from '@/components/auth/PlanGuard';
@@ -199,8 +199,11 @@ function DashboardContent({
   useEffect(() => {
     const savedSec = typeof window !== 'undefined' ? window.sessionStorage.getItem(STORAGE_SECTION_KEY) : null;
     const id = setTimeout(() => {
-      if (savedSec === 'hafriyat' || savedSec === 'kaba' || savedSec === 'ince' || savedSec === 'mekanik' || savedSec === 'elektrik') {
-        setActiveSection(savedSec);
+      if (
+        savedSec &&
+        SECTION_TABS.some((tab) => tab.id === savedSec)
+      ) {
+        setActiveSection(savedSec as WorkSection);
       }
       void fetchProjects();
     }, 0);
@@ -417,15 +420,20 @@ function DashboardContent({
   );
 
   const calcSectionProgress = useCallback(
-    (b: Block, items: WorkItem[]) => {
+    (b: Block, items: WorkItem[], sec: WorkSection) => {
       let done = 0;
       let total = 0;
+      const singleFloor = isSingleFloorSection(sec);
+      const targetFloors = singleFloor
+        ? [b.floors[0] || 'TAMAMLANMA']
+        : b.floors;
+
       items.forEach((wi) => {
         const firstEntryWeight = b.floors.length
           ? entryIndex.get(`${b.id}|${wi.id}|${b.floors[0]}`)?.weight
           : undefined;
         const w = Number(firstEntryWeight ?? wi.weight ?? 1);
-        b.floors.forEach((fl) => {
+        targetFloors.forEach((fl) => {
           const rate = Number(entryIndex.get(`${b.id}|${wi.id}|${fl}`)?.completion_rate ?? 0);
           total += w;
           done += w * rate;
@@ -438,32 +446,36 @@ function DashboardContent({
 
   const blockStats = useMemo(() => {
     const SECTION_WEIGHTS: Record<WorkSection, number> = {
-      hafriyat: 0.15,
-      kaba: 0.25,
-      ince: 0.35,
-      mekanik: 0.15,
+      hafriyat: 0.08,
+      temel: 0.1,
+      kaba: 0.22,
+      duvar: 0.1,
+      cati: 0.08,
+      mekanik: 0.14,
+      ince: 0.18,
       elektrik: 0.1,
     };
     return blocks.map((b) => {
-      const sectionProgress: Record<WorkSection, number> = { 
-        hafriyat: 0, 
-        kaba: 0, 
-        ince: 0, 
-        mekanik: 0, 
-        elektrik: 0 
+      const sectionProgress: Record<WorkSection, number> = {
+        hafriyat: 0,
+        temel: 0,
+        kaba: 0,
+        duvar: 0,
+        cati: 0,
+        mekanik: 0,
+        ince: 0,
+        elektrik: 0,
       };
       let total = 0;
-      (['hafriyat', 'kaba', 'ince', 'mekanik', 'elektrik'] as const).forEach((sec) => {
-        const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec));
+      SECTION_TABS.forEach(({ id: sec }) => {
+        const res = calcSectionProgress(b, getBlockSectionItems(b.id, sec), sec);
         sectionProgress[sec] = res.progress;
         total += res.total;
       });
-      const progress =
-        sectionProgress.hafriyat * SECTION_WEIGHTS.hafriyat +
-        sectionProgress.kaba * SECTION_WEIGHTS.kaba +
-        sectionProgress.ince * SECTION_WEIGHTS.ince +
-        sectionProgress.mekanik * SECTION_WEIGHTS.mekanik +
-        sectionProgress.elektrik * SECTION_WEIGHTS.elektrik;
+      const progress = SECTION_TABS.reduce(
+        (sum, { id: sec }) => sum + sectionProgress[sec] * SECTION_WEIGHTS[sec],
+        0
+      );
       return { ...b, progress, total, sectionProgress };
     });
   }, [blocks, calcSectionProgress, getBlockSectionItems]);
@@ -483,12 +495,26 @@ function DashboardContent({
   }, [selectedBlock, activeSection, getBlockSectionItems]);
 
   const sectionCounts = useMemo<Record<WorkSection, number>>(() => {
-    if (!selectedBlock) return { hafriyat: 0, kaba: 0, ince: 0, mekanik: 0, elektrik: 0 };
+    if (!selectedBlock) {
+      return {
+        hafriyat: 0,
+        temel: 0,
+        kaba: 0,
+        duvar: 0,
+        cati: 0,
+        mekanik: 0,
+        ince: 0,
+        elektrik: 0,
+      };
+    }
     return {
       hafriyat: getBlockSectionItems(selectedBlock.id, 'hafriyat').length,
+      temel: getBlockSectionItems(selectedBlock.id, 'temel').length,
       kaba: getBlockSectionItems(selectedBlock.id, 'kaba').length,
-      ince: getBlockSectionItems(selectedBlock.id, 'ince').length,
+      duvar: getBlockSectionItems(selectedBlock.id, 'duvar').length,
+      cati: getBlockSectionItems(selectedBlock.id, 'cati').length,
       mekanik: getBlockSectionItems(selectedBlock.id, 'mekanik').length,
+      ince: getBlockSectionItems(selectedBlock.id, 'ince').length,
       elektrik: getBlockSectionItems(selectedBlock.id, 'elektrik').length,
     };
   }, [selectedBlock, getBlockSectionItems]);
@@ -739,7 +765,7 @@ function DashboardContent({
       )}
 
       {activeTab === 'planner' && (
-        <ProjectTrackingView projectId={projectId} blocks={blocks} />
+        <ProjectTrackingView projectId={projectId} blocks={blockStats} />
       )}
 
       {activeTab === 'panel' && (
@@ -768,7 +794,16 @@ function DashboardContent({
           blockId={blockId}
           blockProgress={selectedBlockStats?.progress ?? 0}
           sectionProgress={
-            selectedBlockStats?.sectionProgress ?? { hafriyat: 0, kaba: 0, ince: 0, mekanik: 0, elektrik: 0 }
+            selectedBlockStats?.sectionProgress ?? {
+              hafriyat: 0,
+              temel: 0,
+              kaba: 0,
+              duvar: 0,
+              cati: 0,
+              mekanik: 0,
+              ince: 0,
+              elektrik: 0,
+            }
           }
           sectionCounts={sectionCounts}
           activeSection={activeSection}
