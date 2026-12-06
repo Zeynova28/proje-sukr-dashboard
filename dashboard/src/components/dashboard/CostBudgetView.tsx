@@ -6,6 +6,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
   Building01Icon,
+  Call02Icon,
   Cancel01Icon,
   CheckmarkBadge01Icon,
   Delete01Icon,
@@ -299,6 +300,7 @@ export function CostBudgetView({
                 <tr>
                   <th className="px-4 py-2.5">Taşeron / Firma</th>
                   <th className="px-4 py-2.5">Kapsam</th>
+                  <th className="px-4 py-2.5">İrtibat No</th>
                   <th className="px-4 py-2.5">Durum</th>
                   <th className="px-4 py-2.5 text-right">Sözleşme Bedeli</th>
                   <th className="px-4 py-2.5 text-right">Ödenen Bedel</th>
@@ -308,7 +310,7 @@ export function CostBudgetView({
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {contracts.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                    <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
                       Bu projede henüz sözleşme kaydı bulunmuyor.
                     </td>
                   </tr>
@@ -329,6 +331,19 @@ export function CostBudgetView({
                           </button>
                         </td>
                         <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-400">{c.scope}</td>
+                        <td className="px-4 py-2.5 font-mono text-zinc-600 dark:text-zinc-400">
+                          {c.phone ? (
+                            <a
+                              href={`tel:${c.phone}`}
+                              className="inline-flex items-center gap-1 hover:text-zinc-950 dark:hover:text-zinc-100"
+                            >
+                              <HugeiconsIcon icon={Call02Icon} size={12} className="text-zinc-400" />
+                              {c.phone}
+                            </a>
+                          ) : (
+                            <span className="text-zinc-400 dark:text-zinc-600">—</span>
+                          )}
+                        </td>
                         <td className="px-4 py-2.5">
                           <button
                             type="button"
