@@ -38,7 +38,7 @@ import { AgencyManagementView } from '@/components/dashboard/AgencyManagementVie
 import { ProjectOverviewDiary } from '@/components/dashboard/ProjectOverviewDiary';
 import { TasksView } from '@/components/dashboard/TasksView';
 import { SupportTicketsView } from '@/components/dashboard/SupportTicketsView';
-import { FloorPlannerView } from '@/components/dashboard/FloorPlannerView';
+import { ProjectTrackingView } from '@/components/dashboard/ProjectTrackingView';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 const STORAGE_BLOCK_KEY = 'proje_sukr_block_id';
@@ -738,7 +738,9 @@ function DashboardContent({
         <SupportTicketsView projectId={projectId} profile={profile} />
       )}
 
-      {activeTab === 'planner' && <FloorPlannerView projectId={projectId} />}
+      {activeTab === 'planner' && (
+        <ProjectTrackingView projectId={projectId} blocks={blocks} />
+      )}
 
       {activeTab === 'panel' && (
         <BlockOverview

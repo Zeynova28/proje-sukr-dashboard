@@ -126,9 +126,9 @@ export function ProgressMatrix({
     [visibleSectionItems, selectedBlock, entryIndex]
   );
 
-  // Hafriyat için tek kat (floor) göstereceğiz
+  // Hafriyat ve Tekil İşler için tek kolon (Tamamlanma) göstereceğiz
   const displayFloors = activeSection === 'hafriyat' 
-    ? ['TÜM KATLAR'] 
+    ? ['TAMAMLANMA'] 
     : selectedBlock?.floors || [];
 
   const startEdit = (wi: WorkItem) => {

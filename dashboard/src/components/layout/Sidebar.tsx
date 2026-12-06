@@ -70,7 +70,7 @@ export const NAV_ITEMS: {
   { id: 'overview', label: 'Şantiye Günlüğü' },
   { id: 'agenda', label: 'Ajanda' },
   { id: 'tasks', label: 'Görevler' },
-  { id: 'planner', label: 'Plan Editörü' },
+  { id: 'planner', label: 'Proje Takibi' },
   { id: 'matrix', label: 'İmalat Takibi' },
   { id: 'procurement', label: 'Satın Alma Talepleri' },
   { id: 'contracts', label: 'Sözleşmeler & Taşeron' },
@@ -294,12 +294,12 @@ function SidebarContent({
 
         <button
           type="button"
-          title={compact ? 'Plan Editörü' : undefined}
+          title={compact ? 'Proje Takibi' : undefined}
           onClick={() => handleNav('planner')}
           className={navBtnClass(activeTab === 'planner')}
         >
           <Compass className="h-4 w-4 shrink-0 opacity-90" />
-          {!compact && <span className="truncate">Plan Editörü</span>}
+          {!compact && <span className="truncate">Proje Takibi</span>}
         </button>
 
         <button
