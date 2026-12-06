@@ -235,8 +235,8 @@ export function ProjectTrackingView({
             return (
               <div
                 key={env.id}
-                onDoubleClick={() => onNavigateToMatrix?.(activeBlock.id, env.id)}
-                title="İmalat takibine gitmek için çift tıklayın"
+                onClick={() => onNavigateToMatrix?.(activeBlock.id, env.id)}
+                title="İmalat takibine gitmek için tıklayın"
                 className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all cursor-pointer ${
                   isInProgress
                     ? 'border-2 border-blue-500 shadow-md shadow-blue-500/10'
@@ -317,15 +317,13 @@ export function ProjectTrackingView({
                 key={stage.id}
                 onClick={() => {
                   if (isTeslim) setEditingTeslim((v) => !v);
-                }}
-                onDoubleClick={() => {
-                  if (stage.linkedSection) {
+                  else if (stage.linkedSection) {
                     onNavigateToMatrix?.(activeBlock.id, stage.linkedSection);
                   }
                 }}
                 title={
                   stage.linkedSection
-                    ? 'İmalat takibindeki karşılığına gitmek için çift tıklayın'
+                    ? 'İmalat takibindeki karşılığına gitmek için tıklayın'
                     : undefined
                 }
                 className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all ${
