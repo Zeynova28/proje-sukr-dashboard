@@ -14,6 +14,7 @@ interface ProjectTrackingViewProps {
   projectId: string | null;
   blocks: TrackingBlock[];
   overall?: number;
+  onNavigateToMatrix?: (blockId: string, section?: WorkSection) => void;
 }
 
 interface StageDefinition {
@@ -67,7 +68,12 @@ const ENV_STAGES: EnvStageDefinition[] = [
   },
 ];
 
-export function ProjectTrackingView({ projectId, blocks, overall = 0 }: ProjectTrackingViewProps) {
+export function ProjectTrackingView({
+  projectId,
+  blocks,
+  overall = 0,
+  onNavigateToMatrix,
+}: ProjectTrackingViewProps) {
   const teslimStorageKey = projectId
     ? `proje_sukr_teslim_progress_${projectId}`
     : 'proje_sukr_teslim_progress_default';
@@ -229,7 +235,9 @@ export function ProjectTrackingView({ projectId, blocks, overall = 0 }: ProjectT
             return (
               <div
                 key={env.id}
-                className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all ${
+                onDoubleClick={() => onNavigateToMatrix?.(activeBlock.id, env.id)}
+                title="İmalat takibine gitmek için çift tıklayın"
+                className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all cursor-pointer ${
                   isInProgress
                     ? 'border-2 border-blue-500 shadow-md shadow-blue-500/10'
                     : isCompleted
@@ -310,8 +318,18 @@ export function ProjectTrackingView({ projectId, blocks, overall = 0 }: ProjectT
                 onClick={() => {
                   if (isTeslim) setEditingTeslim((v) => !v);
                 }}
+                onDoubleClick={() => {
+                  if (stage.linkedSection) {
+                    onNavigateToMatrix?.(activeBlock.id, stage.linkedSection);
+                  }
+                }}
+                title={
+                  stage.linkedSection
+                    ? 'İmalat takibindeki karşılığına gitmek için çift tıklayın'
+                    : undefined
+                }
                 className={`group relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-3.5 transition-all ${
-                  isTeslim ? 'cursor-pointer' : ''
+                  isTeslim || stage.linkedSection ? 'cursor-pointer' : ''
                 } ${
                   isInProgress || (isTeslim && editingTeslim)
                     ? 'border-2 border-blue-500 shadow-md shadow-blue-500/10'

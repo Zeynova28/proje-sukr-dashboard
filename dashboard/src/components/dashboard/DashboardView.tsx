@@ -844,7 +844,17 @@ function DashboardContent({
       )}
 
       {activeTab === 'planner' && (
-        <ProjectTrackingView projectId={projectId} blocks={blockStats} overall={overall} />
+        <ProjectTrackingView
+          projectId={projectId}
+          blocks={blockStats}
+          overall={overall}
+          onNavigateToMatrix={(bId, sec) => {
+            selectBlock(bId);
+            if (sec) selectSection(sec);
+            const code = activeProject?.code ?? projectCode;
+            router.push(code ? `/${code}/matris` : '/matris');
+          }}
+        />
       )}
 
       {activeTab === 'panel' && (
