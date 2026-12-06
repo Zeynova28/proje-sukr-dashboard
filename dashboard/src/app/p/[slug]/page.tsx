@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, FileText } from 'lucide-react';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import type { CmsPageData } from '@/lib/cms/pageEditorTypes';
 import { CMS_PAGES_UPDATED_EVENT, loadCmsPages } from '@/lib/cms/pagesStore';
 
-export default function CustomCmsPage() {
+function CustomCmsPageContent() {
   const params = useParams<{ slug: string }>();
   const slug = typeof params?.slug === 'string' ? params.slug : '';
   const [page, setPage] = useState<CmsPageData | null>(null);
@@ -68,5 +68,19 @@ export default function CustomCmsPage() {
 
       <LandingFooter />
     </div>
+  );
+}
+
+export default function CustomCmsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#fafafa] dark:bg-zinc-950 text-xs text-zinc-500">
+          Sayfa yükleniyor...
+        </div>
+      }
+    >
+      <CustomCmsPageContent />
+    </Suspense>
   );
 }
