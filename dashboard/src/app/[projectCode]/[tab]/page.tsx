@@ -14,6 +14,7 @@ const SLUG_TO_TAB: Record<string, DashboardTab> = {
   sozlesmeler: 'contracts',
   maliyet: 'cost',
   'satin-alma': 'procurement',
+  procurement: 'procurement',
   ajanda: 'agenda',
   ajans: 'agency',
 };
