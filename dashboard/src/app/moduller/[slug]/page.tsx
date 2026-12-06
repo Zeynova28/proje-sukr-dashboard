@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ERP_MODULES, ERP_MODULE_MAP, type ErpModuleKey } from '@/lib/erpModules';
 import { ErpModuleView } from '@/components/erp/ErpModuleView';
+import { HakedisView } from '@/components/hakedis/HakedisView';
 import { Widget } from '@/components/ui/widget';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +40,10 @@ export default async function ModuleDynamicPage({
         </Widget>
       </div>
     );
+  }
+
+  if (slug === 'hakedis') {
+    return <HakedisView />;
   }
 
   return <ErpModuleView config={config} />;
