@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { Download, Plus, Save, Trash2 } from 'lucide-react';
+import { Copy, Download, FileDown, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase, type Profile } from '@/lib/supabase';
 import {
   RESOURCE_TYPE_LABELS,
@@ -11,6 +11,7 @@ import {
   type PositionLibraryItem,
 } from '@/lib/sozlesmePozTypes';
 import { calcAnalysisTotals, fmtCurrencyTR, roundQty } from '@/lib/sozlesmePozCalc';
+import { downloadPdfReport } from '@/lib/pdfExport';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -28,6 +29,7 @@ export function PositionAnalysisModule({ profile, initialPositionId }: PositionA
   const [profitRate, setProfitRate] = useState(15);
   const [profitBasis, setProfitBasis] = useState<'direct' | 'direct_plus_overhead'>('direct_plus_overhead');
   const [notes, setNotes] = useState('');
+  const [copySourceId, setCopySourceId] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -107,6 +109,86 @@ export function PositionAnalysisModule({ profile, initialPositionId }: PositionA
     ]);
   };
 
+  const handleCopyFromPosition = async () => {
+    if (!copySourceId || copySourceId === selectedPosId) return;
+    const { data: srcAnalysis } = await supabase
+      .from('position_analyses')
+      .select('*')
+      .eq('position_id', copySourceId)
+      .eq('is_current', true)
+      .order('version_no', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!srcAnalysis) {
+      setMsg('Seçilen kaynak pozda kayıtlı analiz bulunamadı.');
+      return;
+    }
+
+    const { data: srcRes } = await supabase
+      .from('position_analysis_resources')
+      .select('*')
+      .eq('analysis_id', srcAnalysis.id)
+      .order('sort_order');
+
+    setOverheadRate(Number(srcAnalysis.overhead_rate || 0));
+    setProfitRate(Number(srcAnalysis.profit_rate || 0));
+    setProfitBasis((srcAnalysis.profit_basis as 'direct' | 'direct_plus_overhead') || 'direct_plus_overhead');
+    setResources(
+      (srcRes ?? []).map((r: PositionAnalysisResource) => ({
+        resource_type: r.resource_type,
+        resource_code: r.resource_code,
+        resource_name: r.resource_name,
+        sub_position_id: r.sub_position_id,
+        unit: r.unit,
+        quantity: r.quantity,
+        waste_rate: r.waste_rate,
+        unit_price: r.unit_price,
+      }))
+    );
+    const srcPos = positions.find((p) => p.id === copySourceId);
+    setMsg(`Analiz "${srcPos?.poz_no || ''}" pozundan kopyalandı. Kaydetmek için "Analiz Kaydet"e basın.`);
+  };
+
+  const handleExportPdf = () => {
+    if (!selectedPos) return;
+    downloadPdfReport({
+      filename: `Analiz_${selectedPos.poz_no}.pdf`,
+      title: `Birim Fiyat Analizi - ${selectedPos.poz_no}`,
+      subtitle: selectedPos.name,
+      meta: [
+        { label: 'Poz No', value: selectedPos.poz_no },
+        { label: 'Birim', value: selectedPos.unit },
+        { label: 'Genel Gider', value: `%${overheadRate}` },
+        { label: 'Kar Orani', value: `%${profitRate}` },
+      ],
+      columns: [
+        { header: 'Tur', widthRatio: 0.14 },
+        { header: 'Kod', widthRatio: 0.12 },
+        { header: 'Kaynak Adi', widthRatio: 0.34 },
+        { header: 'Birim', widthRatio: 0.08 },
+        { header: 'Miktar', widthRatio: 0.1, align: 'right' },
+        { header: 'Fire %', widthRatio: 0.08, align: 'right' },
+        { header: 'Tutar', widthRatio: 0.14, align: 'right' },
+      ],
+      rows: resources.map((r, i) => [
+        RESOURCE_TYPE_LABELS[r.resource_type || 'malzeme'],
+        r.resource_code || '',
+        r.resource_name || '',
+        r.unit || '',
+        String(r.quantity ?? 0),
+        String(r.waste_rate ?? 0),
+        fmtCurrencyTR(totals.rowTotals[i] || 0),
+      ]),
+      summary: [
+        { label: 'Dogrudan Maliyet', value: fmtCurrencyTR(totals.directCost) },
+        { label: `Genel Gider (%${overheadRate})`, value: fmtCurrencyTR(totals.overheadAmount) },
+        { label: `Yuklenici Kari (%${profitRate})`, value: fmtCurrencyTR(totals.profitAmount) },
+        { label: 'Hesaplanan Birim Fiyat', value: fmtCurrencyTR(totals.calculatedUnitPrice), bold: true },
+      ],
+    });
+  };
+
   const handleSaveAnalysis = async (updateLibraryPrice = false) => {
     if (!selectedPosId) return;
     setSaving(true);
@@ -145,6 +227,7 @@ export function PositionAnalysisModule({ profile, initialPositionId }: PositionA
             resource_type: r.resource_type || 'malzeme',
             resource_code: r.resource_code || '',
             resource_name: r.resource_name || '',
+            sub_position_id: r.sub_position_id || null,
             unit: r.unit || 'adet',
             quantity: roundQty(Number(r.quantity || 0)),
             waste_rate: Number(r.waste_rate || 0),
@@ -215,6 +298,28 @@ export function PositionAnalysisModule({ profile, initialPositionId }: PositionA
           </select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 px-1.5 py-0.5">
+            <select
+              value={copySourceId}
+              onChange={(e) => setCopySourceId(e.target.value)}
+              className="h-7 max-w-[160px] bg-transparent text-[11px] outline-none"
+            >
+              <option value="">Kopyalanacak poz...</option>
+              {positions
+                .filter((p) => p.id !== selectedPosId)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.poz_no} — {p.name}
+                  </option>
+                ))}
+            </select>
+            <Button variant="ghost" size="sm" disabled={!copySourceId} onClick={handleCopyFromPosition} className="h-6 px-2 text-[11px] gap-1">
+              <Copy className="h-3 w-3" /> Kopyala
+            </Button>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={!selectedPos} className="h-8 text-xs gap-1.5">
+            <FileDown className="h-3.5 w-3.5" /> PDF
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs gap-1.5">
             <Download className="h-3.5 w-3.5" /> Excel
           </Button>
@@ -268,16 +373,45 @@ export function PositionAnalysisModule({ profile, initialPositionId }: PositionA
                   </select>
                 </td>
                 <td className="p-2">
-                  <input
-                    value={r.resource_name || ''}
-                    onChange={(e) => {
-                      const next = [...resources];
-                      next[i] = { ...r, resource_name: e.target.value };
-                      setResources(next);
-                    }}
-                    placeholder="Örn: C30 Hazır Beton"
-                    className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
-                  />
+                  {r.resource_type === 'alt_analiz' ? (
+                    <select
+                      value={r.sub_position_id || ''}
+                      onChange={(e) => {
+                        const sub = positions.find((p) => p.id === e.target.value);
+                        const next = [...resources];
+                        next[i] = {
+                          ...r,
+                          sub_position_id: sub?.id || null,
+                          resource_code: sub?.poz_no || '',
+                          resource_name: sub?.name || '',
+                          unit: sub?.unit || r.unit || 'adet',
+                          unit_price: Number(sub?.unit_price || 0),
+                        };
+                        setResources(next);
+                      }}
+                      className="w-full rounded border border-amber-500/40 bg-white dark:bg-zinc-900 px-2 py-1 text-xs"
+                    >
+                      <option value="">Alt analiz pozu seçin...</option>
+                      {positions
+                        .filter((p) => p.id !== selectedPosId)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.poz_no} — {p.name} ({fmtCurrencyTR(p.unit_price, p.currency)})
+                          </option>
+                        ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={r.resource_name || ''}
+                      onChange={(e) => {
+                        const next = [...resources];
+                        next[i] = { ...r, resource_name: e.target.value };
+                        setResources(next);
+                      }}
+                      placeholder="Örn: C30 Hazır Beton"
+                      className="w-full rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
+                    />
+                  )}
                 </td>
                 <td className="p-2">
                   <input

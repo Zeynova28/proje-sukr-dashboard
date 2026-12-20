@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase, type Profile, type Project } from '@/lib/supabase';
+import { downloadPdfReport } from '@/lib/pdfExport';
 import {
   APPROVAL_STATUS_LABELS,
   CONTRACT_STATUS_LABELS,
@@ -428,7 +429,41 @@ export function ContractsModule({
   };
 
   const handlePrint = () => {
-    window.print();
+    downloadPdfReport({
+      filename: `Sozlesmeler_${project?.name || 'RaumOps'}.pdf`,
+      title: 'Sozlesme Listesi ve Ozet Raporu',
+      subtitle: project?.name || '',
+      orientation: 'landscape',
+      meta: [
+        { label: 'Toplam Sozlesme', value: String(filteredContracts.length) },
+        { label: 'Durum Filtresi', value: statusFilter === 'all' ? 'Tumu' : CONTRACT_STATUS_LABELS[statusFilter] },
+      ],
+      columns: [
+        { header: 'Sozlesme No', widthRatio: 0.14 },
+        { header: 'Sozlesme Adi', widthRatio: 0.24 },
+        { header: 'Firma', widthRatio: 0.18 },
+        { header: 'Tur', widthRatio: 0.12 },
+        { header: 'Durum', widthRatio: 0.12 },
+        { header: 'Guncel Bedel', widthRatio: 0.12, align: 'right' },
+        { header: 'Vers.', widthRatio: 0.08, align: 'right' },
+      ],
+      rows: filteredContracts.map((c) => [
+        c.contract_no,
+        c.name,
+        c.company_name || '-',
+        CONTRACT_TYPE_LABELS[c.contract_type],
+        CONTRACT_STATUS_LABELS[c.status],
+        fmtCurrencyTR(c.current_amount, c.currency),
+        `v${c.current_version}`,
+      ]),
+      summary: [
+        {
+          label: 'Toplam Guncel Bedel',
+          value: fmtCurrencyTR(filteredContracts.reduce((a, c) => a + Number(c.current_amount || 0), 0)),
+          bold: true,
+        },
+      ],
+    });
   };
 
   const handleAddDocument = async (file?: File) => {
