@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import * as XLSX from 'xlsx';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Add01Icon,
@@ -34,6 +35,28 @@ import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  HAKEDIS_SUBMENUS,
+  type ErpContract,
+  type HakedisSubModule,
+} from '@/lib/sozlesmePozTypes';
+import { getRolePermissions, resolveErpRole } from '@/lib/sozlesmePozCalc';
+import { ContractsModule } from '@/components/hakedis/ContractsModule';
+import { PositionLibraryModule } from '@/components/hakedis/PositionLibraryModule';
+import { PositionAnalysisModule } from '@/components/hakedis/PositionAnalysisModule';
+import { ContractPositionsModule } from '@/components/hakedis/ContractPositionsModule';
+import { AmendmentsModule } from '@/components/hakedis/AmendmentsModule';
+import { PriceAdjustmentModule } from '@/components/hakedis/PriceAdjustmentModule';
+import { AdvanceBondModule } from '@/components/hakedis/AdvanceBondModule';
+import { ReportsAndOverviewModule } from '@/components/hakedis/ReportsAndOverviewModule';
+import { BidirectionalHakedisModule } from '@/components/hakedis/BidirectionalHakedisModule';
+import { ProfitabilityAnalysisModule } from '@/components/hakedis/ProfitabilityAnalysisModule';
+import { EnhancedMetrajModule } from '@/components/hakedis/EnhancedMetrajModule';
+import { LaborPuantajModule } from '@/components/hakedis/LaborPuantajModule';
+import { MaterialOffsetModule } from '@/components/hakedis/MaterialOffsetModule';
+import { InvoicePaymentsModule } from '@/components/hakedis/InvoicePaymentsModule';
+import { FinalAccountModule } from '@/components/hakedis/FinalAccountModule';
+import { ExecutiveHakedisOverview } from '@/components/hakedis/ExecutiveHakedisOverview';
 
 const STORAGE_PROJECT_KEY = 'proje_sukr_project_id';
 
@@ -85,11 +108,69 @@ export function HakedisView() {
 
 function HakedisContent({ profile }: { profile: Profile }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get('tab') as HakedisSubModule | null;
+
+  const [subModule, setSubModule] = useState<HakedisSubModule>(
+    urlTab && HAKEDIS_SUBMENUS.some((s) => s.id === urlTab) ? urlTab : 'genel-bakis'
+  );
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [erpContracts, setErpContracts] = useState<ErpContract[]>([]);
+  const [selectedContractId, setSelectedContractId] = useState<string>('');
+  const [analysisPosId, setAnalysisPosId] = useState<string | undefined>(undefined);
+
+  const erpRole = useMemo(() => resolveErpRole(profile), [profile]);
+  const permissions = useMemo(() => getRolePermissions(erpRole), [erpRole]);
+
+  useEffect(() => {
+    if (urlTab && HAKEDIS_SUBMENUS.some((s) => s.id === urlTab)) {
+      setSubModule(urlTab);
+    }
+  }, [urlTab]);
+
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [periodIndex, setPeriodIndex] = useState<number>(1);
   const [tab, setTab] = useState<HakedisTab>('kapak');
   const [activeSheet, setActiveSheet] = useState<string>('01');
+
+  const loadErpContracts = useCallback(async (pid: string | null) => {
+    if (!pid) {
+      setErpContracts([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('erp_contracts')
+      .select('*')
+      .eq('project_id', pid)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    const list = (data ?? []) as ErpContract[];
+    setErpContracts(list);
+    setSelectedContractId((prev) => (list.some((c) => c.id === prev) ? prev : list[0]?.id || ''));
+  }, []);
+
+  useEffect(() => {
+    loadErpContracts(projectId);
+  }, [projectId, loadErpContracts]);
+
+  const activeProject = useMemo(() => projects.find((p) => p.id === projectId), [projects, projectId]);
+  const activeContract = useMemo(
+    () => erpContracts.find((c) => c.id === selectedContractId) ?? null,
+    [erpContracts, selectedContractId]
+  );
+
+  const handleSubNavigate = useCallback(
+    (sub: HakedisSubModule, contractId?: string, positionId?: string) => {
+      setSubModule(sub);
+      if (contractId) setSelectedContractId(contractId);
+      if (positionId) setAnalysisPosId(positionId);
+      if (sub === 'kesif-metraj') setTab('metraj');
+      if (sub === 'hakedis-hesaplama') setTab('kapak');
+      router.replace(`/moduller/hakedis?tab=${sub}`, { scroll: false });
+    },
+    [router]
+  );
 
   const [report, setReport] = useState<HakedisReport | null>(null);
   const [icmalItems, setIcmalItems] = useState<HakedisIcmalItem[]>([]);
@@ -173,6 +254,8 @@ function HakedisContent({ profile }: { profile: Profile }) {
       const payload = {
         ...report,
         project_id: projectId,
+        contract_id: activeContract?.id ?? null,
+        contract_version: activeContract?.current_version ?? 1,
         start_date: report.start_date || null,
         end_date: report.end_date || null,
         issue_date: report.issue_date || null,
@@ -187,6 +270,102 @@ function HakedisContent({ profile }: { profile: Profile }) {
       setMsg(`${report.report_no} kapak bilgileri kaydedildi.`);
     } catch (err) {
       setMsg(`Hata: ${(err as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const syncContractToHakedis = async () => {
+    if (!projectId || !activeContract || !report) {
+      setMsg('Lütfen önce üst menüden bir sözleşme seçin.');
+      return;
+    }
+    setSaving(true);
+    setMsg(null);
+    try {
+      // 1) Sözleşme başlık bilgilerini ve avans/teminat oranlarını kapakla eşitle
+      const nextReport: HakedisReport = {
+        ...report,
+        contract_no: activeContract.contract_no,
+        contract_amount: Number(activeContract.current_amount || 0),
+        employer_name: activeContract.employer_name || report.employer_name,
+        contractor_name: activeContract.contractor_name || report.contractor_name,
+        site_location: activeContract.site_name || report.site_location,
+        work_name: activeContract.name || report.work_name,
+        kdv_rate: Number(activeContract.kdv_rate ?? report.kdv_rate),
+        advance_given: Number(activeContract.advance_amount ?? 0),
+        advance_rate: Number(activeContract.advance_deduction_rate ?? 0),
+        collateral_rate: Number(activeContract.cash_bond_rate ?? 0),
+      };
+      setReport(nextReport);
+
+      const { error: repErr } = await supabase
+        .from('hakedis_reports')
+        .upsert(
+          {
+            ...nextReport,
+            project_id: projectId,
+            contract_id: activeContract.id,
+            contract_version: activeContract.current_version || 1,
+            start_date: nextReport.start_date || null,
+            end_date: nextReport.end_date || null,
+            issue_date: nextReport.issue_date || null,
+          },
+          { onConflict: 'project_id,report_no' }
+        );
+      if (repErr) throw repErr;
+
+      // 2) Sözleşme pozlarını keşif/icmal tablosuna aktar
+      const { data: posData, error: posErr } = await supabase
+        .from('contract_positions')
+        .select('*')
+        .eq('contract_id', activeContract.id)
+        .order('row_no');
+      if (posErr) throw posErr;
+
+      const cPositions = (posData ?? []) as Array<{
+        poz_no: string;
+        name: string;
+        work_group: string;
+        unit: string;
+        contract_qty: number;
+        unit_price: number;
+      }>;
+
+      const existingCodes = new Set(icmalItems.map((i) => i.contract_code));
+      let nextRow = icmalItems.length;
+      let added = 0;
+
+      for (const cp of cPositions) {
+        if (existingCodes.has(cp.poz_no)) continue;
+        nextRow += 1;
+        const sheetIdx = String(((nextRow - 1) % 11) + 1).padStart(2, '0');
+        const { data: ins } = await supabase
+          .from('hakedis_icmal_items')
+          .insert({
+            project_id: projectId,
+            row_no: nextRow,
+            section: cp.work_group || 'Sözleşme İşleri',
+            contract_code: cp.poz_no,
+            description: cp.name,
+            discovery_qty: Number(cp.contract_qty || 0),
+            unit: cp.unit || 'm²',
+            unit_price: Number(cp.unit_price || 0),
+            metraj_sheet: sheetIdx,
+          })
+          .select()
+          .single();
+        if (ins) {
+          setIcmalItems((prev) => [...prev, ins as HakedisIcmalItem]);
+          added++;
+        }
+      }
+
+      setMsg(
+        `${activeContract.contract_no} (v${activeContract.current_version}) bilgileri ve avans/teminat oranları kapağa aktarıldı. ${added} yeni poz icmale eklendi.`
+      );
+    } catch (err) {
+      setMsg(`Aktarım hatası: ${(err as Error).message}`);
     } finally {
       setSaving(false);
     }
@@ -286,12 +465,10 @@ function HakedisContent({ profile }: { profile: Profile }) {
     else router.push(`/moduller/${t}`);
   };
 
-  const activeProject = projects.find((p) => p.id === projectId);
-
   return (
     <AppShell
-      title="Hakediş Yönetimi"
-      subtitle={`${activeProject?.name ?? 'Proje'} · ${report?.report_no ?? 'Hak.01'} (16 Sayfa Entegre)`}
+      title="Hakediş — Sözleşme ve Poz Yönetimi"
+      subtitle={`${activeProject?.name ?? 'Proje'} · ${HAKEDIS_SUBMENUS.find((s) => s.id === subModule)?.label ?? 'Hakediş'} · Rol: ${erpRole}`}
       activeTab="hakedis"
       onSelectTab={navigateTab}
       projects={projects}
@@ -305,7 +482,21 @@ function HakedisContent({ profile }: { profile: Profile }) {
         router.replace('/giris');
       }}
       headerAction={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {erpContracts.length > 0 && (
+            <select
+              value={selectedContractId}
+              onChange={(e) => setSelectedContractId(e.target.value)}
+              className="h-8 max-w-[220px] rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2 text-xs font-medium"
+              title="Aktif Sözleşme"
+            >
+              {erpContracts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.contract_no} — {c.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={periodIndex}
             onChange={(e) => setPeriodIndex(Number(e.target.value))}
@@ -317,12 +508,315 @@ function HakedisContent({ profile }: { profile: Profile }) {
               </option>
             ))}
           </select>
-          <Button variant="default" size="sm" onClick={saveReport} disabled={saving}>
-            {saving ? 'Kaydediliyor...' : 'Kapağı Kaydet'}
-          </Button>
+          {(subModule === 'hakedis-hesaplama' || subModule === 'kesif-metraj') && (
+            <>
+              {activeContract && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={syncContractToHakedis}
+                  disabled={saving}
+                  className="text-xs border-amber-500/40 text-amber-600 dark:text-amber-400"
+                >
+                  Sözleşmeden İcmale Aktar
+                </Button>
+              )}
+              <Button variant="default" size="sm" onClick={saveReport} disabled={saving}>
+                {saving ? 'Kaydediliyor...' : 'Kapağı Kaydet'}
+              </Button>
+            </>
+          )}
         </div>
       }
     >
+      {/* Ana Kokpit Üst Araç Çubuğu: Sol Sekmeler + Sağ İnteraktif Aksiyonlar */}
+      <div className="space-y-2 rounded-2xl border border-slate-700/70 bg-slate-900/95 p-2 text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { id: 'genel-bakis' as HakedisSubModule, label: 'Genel Bakış' },
+              { id: 'gelir-hakedisi' as HakedisSubModule, label: 'Gelir Hakedişi' },
+              { id: 'gider-hakedisi' as HakedisSubModule, label: 'Gider Hakedişi' },
+              { id: 'sozlesmeler' as HakedisSubModule, label: 'Sözleşmeler' },
+              { id: 'kesif-metraj' as HakedisSubModule, label: 'Metraj' },
+              { id: 'karlilik-analizi' as HakedisSubModule, label: 'Kârlılık' },
+              { id: 'hakedis-raporlari' as HakedisSubModule, label: 'Raporlar' },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => handleSubNavigate(s.id)}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  subModule === s.id
+                    ? 'bg-amber-400 text-slate-950 font-semibold shadow-xs'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* + Yeni Hakediş Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNewMenuOpen((o) => !o)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-400 px-3 text-xs font-semibold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
+              >
+                <HugeiconsIcon icon={Add01Icon} size={13} />
+                Yeni Hakediş
+                <span className="text-[10px]">▾</span>
+              </button>
+              {newMenuOpen && (
+                <div
+                  className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                  onMouseLeave={() => setNewMenuOpen(false)}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      handleSubNavigate('gelir-hakedisi');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-emerald-600/20 hover:text-emerald-300 cursor-pointer"
+                  >
+                    <HugeiconsIcon icon={Invoice01Icon} size={14} className="text-emerald-400" />
+                    Yeni Gelir Hakedişi (İşveren)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      handleSubNavigate('gider-hakedisi');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-amber-500/20 hover:text-amber-300 cursor-pointer"
+                  >
+                    <HugeiconsIcon icon={Wallet01Icon} size={14} className="text-amber-400" />
+                    Yeni Gider Hakedişi (Taşeron)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewMenuOpen(false);
+                      handleSubNavigate('hakedis-hesaplama');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-sky-500/20 hover:text-sky-300 cursor-pointer"
+                  >
+                    <HugeiconsIcon icon={File01Icon} size={14} className="text-sky-400" />
+                    16 Sayfa Hakediş Hesapla
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSubNavigate('sozlesmeler')}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-slate-700 cursor-pointer"
+            >
+              <HugeiconsIcon icon={Add01Icon} size={12} /> Yeni Sözleşme
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubNavigate('hakedis-raporlari')}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-slate-700 cursor-pointer"
+            >
+              Rapor Al
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!projectId) return;
+                const { data } = await supabase
+                  .from('hakedis_reports')
+                  .select('report_no,hakedis_direction,employer_name,contractor_name,manufacturing_period,gross_amount,net_payable_amount,invoice_amount,collected_or_paid_amount,approval_status')
+                  .eq('project_id', projectId);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data ?? []), 'Hakedişler');
+                XLSX.utils.book_append_sheet(
+                  wb,
+                  XLSX.utils.json_to_sheet(
+                    erpContracts.map((c) => ({
+                      No: c.contract_no,
+                      Ad: c.name,
+                      İlkBedel: c.initial_amount,
+                      GüncelBedel: c.current_amount,
+                      Durum: c.status,
+                    }))
+                  ),
+                  'Sözleşmeler'
+                );
+                XLSX.writeFile(wb, `Raumops_Hakedis_${new Date().toISOString().slice(0, 10)}.xlsx`);
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/35 cursor-pointer"
+            >
+              Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-600/20 px-2.5 text-xs font-semibold text-rose-300 hover:bg-rose-600/35 cursor-pointer"
+            >
+              PDF
+            </button>
+          </div>
+        </div>
+
+        {/* İkincil Kompakt Alt Modül Çubuğu (Tüm uzman ekranlara tek tık) */}
+        <div className="flex gap-1 overflow-x-auto border-t border-slate-800 pt-2">
+          {HAKEDIS_SUBMENUS.filter(
+            (s) =>
+              ![
+                'genel-bakis',
+                'gelir-hakedisi',
+                'gider-hakedisi',
+                'sozlesmeler',
+                'kesif-metraj',
+                'karlilik-analizi',
+                'hakedis-raporlari',
+              ].includes(s.id)
+          ).map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => handleSubNavigate(s.id)}
+              className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                subModule === s.id
+                  ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+              }`}
+            >
+              {s.shortLabel}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {projectId && subModule === 'genel-bakis' && (
+        <ExecutiveHakedisOverview
+          projectId={projectId}
+          contracts={erpContracts}
+          onNavigate={handleSubNavigate}
+        />
+      )}
+      {projectId && subModule === 'gelir-hakedisi' && (
+        <BidirectionalHakedisModule
+          direction="gelir"
+          projectId={projectId}
+          projectName={activeProject?.name}
+          contracts={erpContracts}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'gider-hakedisi' && (
+        <BidirectionalHakedisModule
+          direction="gider"
+          projectId={projectId}
+          projectName={activeProject?.name}
+          contracts={erpContracts}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'karlilik-analizi' && (
+        <ProfitabilityAnalysisModule
+          projectId={projectId}
+          contracts={erpContracts}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'iscilik-puantaj' && (
+        <LaborPuantajModule projectId={projectId} />
+      )}
+      {projectId && subModule === 'malzeme-mahsup' && (
+        <MaterialOffsetModule
+          projectId={projectId}
+          contracts={erpContracts}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'fatura-tahsilat' && (
+        <InvoicePaymentsModule projectId={projectId} profile={profile} />
+      )}
+      {projectId && subModule === 'kesin-hesap' && (
+        <FinalAccountModule
+          projectId={projectId}
+          contracts={erpContracts}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'kesif-metraj' && (
+        <EnhancedMetrajModule
+          projectId={projectId}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {projectId && subModule === 'sozlesmeler' && (
+        <ContractsModule
+          projectId={projectId}
+          project={activeProject}
+          profile={profile}
+          permissions={permissions}
+          onNavigate={handleSubNavigate}
+          onContractsChanged={() => loadErpContracts(projectId)}
+        />
+      )}
+      {projectId && subModule === 'poz-kutuphanesi' && (
+        <PositionLibraryModule
+          projectId={projectId}
+          profile={profile}
+          permissions={permissions}
+          contracts={erpContracts}
+          onNavigate={handleSubNavigate}
+        />
+      )}
+      {projectId && subModule === 'sozlesme-pozlari' && (
+        <ContractPositionsModule
+          projectId={projectId}
+          contract={activeContract}
+          profile={profile}
+          permissions={permissions}
+        />
+      )}
+      {subModule === 'poz-analizleri' && (
+        <PositionAnalysisModule profile={profile} initialPositionId={analysisPosId} />
+      )}
+      {projectId && subModule === 'zeyilname-revizyon' && (
+        <AmendmentsModule
+          projectId={projectId}
+          contract={activeContract}
+          profile={profile}
+          permissions={permissions}
+          onContractUpdated={() => loadErpContracts(projectId)}
+        />
+      )}
+      {projectId && subModule === 'fiyat-farki' && (
+        <PriceAdjustmentModule projectId={projectId} contract={activeContract} profile={profile} />
+      )}
+      {projectId && subModule === 'avans-teminat' && (
+        <AdvanceBondModule projectId={projectId} contract={activeContract} profile={profile} />
+      )}
+      {projectId &&
+        (subModule === 'hakedis-onay' ||
+          subModule === 'hakedis-gecmisi' ||
+          subModule === 'hakedis-raporlari') && (
+          <ReportsAndOverviewModule
+            mode={subModule}
+            projectId={projectId}
+            contracts={erpContracts}
+            profile={profile}
+            permissions={permissions}
+            onNavigate={handleSubNavigate}
+          />
+        )}
+
       {msg && (
         <div className="flex items-center justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-xs">
           <span>{msg}</span>
@@ -332,6 +826,8 @@ function HakedisContent({ profile }: { profile: Profile }) {
         </div>
       )}
 
+      {(subModule === 'hakedis-hesaplama' || subModule === 'kesif-metraj') && (
+      <>
       {/* 4'lü Kompakt KPI Özeti */}
       {summary && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -926,6 +1422,8 @@ function HakedisContent({ profile }: { profile: Profile }) {
             </div>
           </Card>
         </div>
+      )}
+      </>
       )}
     </AppShell>
   );

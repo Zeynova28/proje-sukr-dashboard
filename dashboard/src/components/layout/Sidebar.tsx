@@ -45,6 +45,7 @@ import {
 import { Button } from '@/components/ui/button';
 import type { Profile, Project } from '@/lib/supabase';
 import { ERP_MODULES, type ErpModuleKey } from '@/lib/erpModules';
+import { HAKEDIS_SUBMENUS } from '@/lib/sozlesmePozTypes';
 
 export type DashboardTab =
   | 'overview'
@@ -115,6 +116,7 @@ function SidebarContent({
   const compact = !isMobile && collapsed;
   const [profileOpen, setProfileOpen] = useState(false);
   const [procurementOpen, setProcurementOpen] = useState(true);
+  const [hakedisOpen, setHakedisOpen] = useState(activeTab === 'hakedis');
   const [localProfile, setLocalProfile] = useState<Profile | null | undefined>(profile);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
   const activeProfile = localProfile ?? profile;
@@ -390,15 +392,46 @@ function SidebarContent({
           {!compact && <span className="truncate">Mal Kabul ve Teslimatlar</span>}
         </button>
 
-        <button
-          type="button"
-          title={compact ? 'Hakedişler' : undefined}
-          onClick={() => handleNav('cost')}
-          className={navBtnClass(false)}
-        >
-          <Receipt className="h-4 w-4 shrink-0 opacity-90" />
-          {!compact && <span className="truncate">Hakedişler</span>}
-        </button>
+        {/* Hakediş Akordeon (13 Alt Modül) */}
+        <div>
+          <button
+            type="button"
+            title={compact ? 'Hakediş' : undefined}
+            onClick={() => {
+              if (compact) handleNav('hakedis');
+              else setHakedisOpen((o) => !o);
+            }}
+            className={navBtnClass(activeTab === 'hakedis' && compact)}
+          >
+            <Receipt className="h-4 w-4 shrink-0 opacity-90" />
+            {!compact && (
+              <>
+                <span className="flex-1 truncate text-left">Hakediş</span>
+                {hakedisOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                )}
+              </>
+            )}
+          </button>
+
+          {!compact && hakedisOpen && (
+            <div className="mt-0.5 space-y-0.5 pl-4">
+              {HAKEDIS_SUBMENUS.map((sub) => (
+                <Link
+                  key={sub.id}
+                  href={`/moduller/hakedis?tab=${sub.id}`}
+                  onClick={() => isMobile && onClose()}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500/80 shrink-0" />
+                  <span className="truncate">{sub.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
