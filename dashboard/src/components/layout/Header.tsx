@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactNode } from 'react';
-import { Bell, Building2, ChevronDown, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Bell, Menu, Moon, Search, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Profile, Project } from '@/lib/supabase';
 
@@ -19,12 +19,11 @@ interface HeaderProps {
 }
 
 export function Header({
+  title,
+  subtitle,
   dark,
   onToggleDark,
   onOpenSidebar,
-  projects,
-  projectId,
-  onSelectProject,
   headerAction,
 }: HeaderProps) {
   return (
@@ -40,23 +39,11 @@ export function Header({
           <Menu className="h-4 w-4" />
         </Button>
 
-        {/* Proje Seçici Dropdown (Görseldeki Üst Sol Seçici) */}
-        <div className="relative flex items-center">
-          <Building2 className="pointer-events-none absolute left-2.5 h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <select
-            value={projectId ?? ''}
-            onChange={(e) => onSelectProject(e.target.value)}
-            aria-label="Aktif Proje"
-            className="h-9 min-w-[200px] max-w-[300px] appearance-none rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-800 pl-8 pr-8 text-xs font-semibold text-slate-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 cursor-pointer"
-          >
-            {projects.length === 0 && <option value="">Henüz proje yok</option>}
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-400" />
+        <div className="min-w-0 leading-tight">
+          <h1 className="truncate text-sm font-bold text-zinc-950 dark:text-white">{title}</h1>
+          {subtitle && (
+            <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+          )}
         </div>
       </div>
 
