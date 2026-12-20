@@ -4,9 +4,11 @@ import {
   buildPreviewSummary,
   classifyDiff,
   computeSha256Hex,
+  matchSavedTemplate,
   parseSpreadsheetBuffer,
   suggestColumnMapping,
   validateAndNormalizeRows,
+  validateColumnMapping,
   type ExistingPozSnapshot,
   type TargetField,
 } from '@/lib/pozImportPipeline';
@@ -55,10 +57,20 @@ export async function POST(req: Request) {
     const publicationPeriod = String(formData.get('publicationPeriod') || 'yillik');
     const errorThreshold = Number(formData.get('errorThreshold') || 0.05);
     const saveTemplateName = String(formData.get('saveTemplateName') || '').trim();
+    const inspectOnly = String(formData.get('inspectOnly') || '') === '1';
     const manualMappingRaw = String(formData.get('manualMapping') || '').trim();
-    const manualMapping = manualMappingRaw
-      ? (JSON.parse(manualMappingRaw) as Partial<Record<TargetField, string>>)
-      : undefined;
+    let manualMapping: Partial<Record<TargetField, string>> | undefined;
+    if (manualMappingRaw) {
+      try {
+        const parsedJson = JSON.parse(manualMappingRaw);
+        if (!parsedJson || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
+          return NextResponse.json({ ok: false, error: 'Geçersiz manualMapping JSON biçimi.' }, { status: 400 });
+        }
+        manualMapping = parsedJson as Partial<Record<TargetField, string>>;
+      } catch {
+        return NextResponse.json({ ok: false, error: 'manualMapping JSON ayrıştırılamadı.' }, { status: 400 });
+      }
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sha256 = computeSha256Hex(bytes);
@@ -85,18 +97,93 @@ export async function POST(req: Request) {
     // 2) Dosyayı ayrıştır (.xlsx / .csv)
     const parsed = parseSpreadsheetBuffer(bytes, file.name, { sheetName });
 
-    // 3) Sütun eşleme önerisi (ve varsa manuel/şablon önceliği)
-    const suggestion = suggestColumnMapping(parsed.headers, manualMapping);
+    // 3) Kayıtlı şablonları kontrol et ve sütun eşleme öner
+    const { data: savedTemplates } = await supabase
+      .from('position_import_templates')
+      .select('id, template_name, mapping_json')
+      .order('updated_at', { ascending: false })
+      .limit(50);
 
-    if (saveTemplateName) {
-      await supabase.from('position_import_templates').insert({
-        company_id: companyId,
-        source_id: sourceId,
-        template_name: saveTemplateName,
-        file_format: parsed.fileFormat,
-        mapping_json: suggestion.mapping,
-        created_by: userRes.user.email || '',
+    const matchedTpl = !manualMapping
+      ? matchSavedTemplate(
+          parsed.headers,
+          ((savedTemplates ?? []) as Array<{ template_name: string; mapping_json: Record<string, string> }>)
+        )
+      : null;
+
+    const suggestion = suggestColumnMapping(parsed.headers, manualMapping ?? matchedTpl?.mapping_json);
+
+    // Sunucu tarafı katı eşleme doğrulaması (arayüze asla güvenilmez)
+    if (manualMapping) {
+      const mVal = validateColumnMapping(manualMapping as Record<string, string | undefined>, parsed.headers, {
+        requireAllMandatory: true,
       });
+      if (!mVal.valid) {
+        return NextResponse.json(
+          { ok: false, error: 'Geçersiz sütun eşlemesi.', details: mVal.errors },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (inspectOnly) {
+      return NextResponse.json({
+        ok: true,
+        inspect_only: true,
+        sha256,
+        file_format: parsed.fileFormat,
+        sheet_names: parsed.sheetNames,
+        selected_sheet: parsed.selectedSheet,
+        encoding: parsed.encoding,
+        delimiter: parsed.delimiter,
+        headers: parsed.headers,
+        matched_template_name: matchedTpl?.template_name ?? null,
+        column_mapping: suggestion,
+      });
+    }
+
+    // Şablon kaydet (aynı ad varsa güncelle)
+    if (saveTemplateName) {
+      const existingTpl = (savedTemplates ?? []).find(
+        (t) => (t as { template_name: string }).template_name === saveTemplateName
+      ) as { id: string } | undefined;
+      if (existingTpl) {
+        await supabase
+          .from('position_import_templates')
+          .update({
+            mapping_json: suggestion.mapping,
+            source_id: sourceId,
+            file_format: parsed.fileFormat,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', existingTpl.id);
+      } else {
+        await supabase.from('position_import_templates').insert({
+          company_id: companyId,
+          source_id: sourceId,
+          template_name: saveTemplateName,
+          file_format: parsed.fileFormat,
+          mapping_json: suggestion.mapping,
+          created_by: userRes.user.email || '',
+        });
+      }
+    }
+
+    // Zorunlu alan eşleme kontrolü (otomatik tahmin sonrası da eksikse 400 dön)
+    const finalCheck = validateColumnMapping(suggestion.mapping as Record<string, string | undefined>, parsed.headers, {
+      requireAllMandatory: true,
+    });
+    if (!finalCheck.valid) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Zorunlu sütunlar eşlenmedi.',
+          details: finalCheck.errors,
+          headers: parsed.headers,
+          column_mapping: suggestion,
+        },
+        { status: 400 }
+      );
     }
 
     // 4) Katı doğrulama ve normalizasyon

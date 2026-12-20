@@ -222,6 +222,127 @@ function normHeader(h: string): string {
  * Başlık eşanlamlı sözlüğüyle sütun eşleme önerir.
  * Kullanıcı şablonu veya manuel eşleme verildiyse önceliklidir.
  */
+export const REQUIRED_TARGET_FIELDS: TargetField[] = ['poz_no', 'name', 'unit', 'unit_price'];
+
+export const ALL_TARGET_FIELDS: TargetField[] = [
+  'poz_no',
+  'name',
+  'unit',
+  'unit_price',
+  'currency',
+  'work_group',
+  'sub_group',
+  'technical_spec',
+];
+
+export interface MappingValidationResult {
+  valid: boolean;
+  errors: string[];
+  missingRequired: TargetField[];
+  duplicateTargets: TargetField[];
+  invalidHeaders: string[];
+  invalidTargets: string[];
+}
+
+export function validateColumnMapping(
+  mapping: Record<string, string | undefined>,
+  fileHeaders: string[],
+  options?: { requireAllMandatory?: boolean }
+): MappingValidationResult {
+  const requireAll = options?.requireAllMandatory ?? true;
+  const headerSet = new Set(fileHeaders);
+  const validTargets = new Set<string>(ALL_TARGET_FIELDS);
+  const usedTargets = new Set<string>();
+  const duplicateTargets: TargetField[] = [];
+  const invalidHeaders: string[] = [];
+  const invalidTargets: string[] = [];
+  const errors: string[] = [];
+
+  for (const [target, header] of Object.entries(mapping)) {
+    if (!header) continue;
+    if (!validTargets.has(target)) {
+      invalidTargets.push(target);
+      errors.push(`Geçersiz hedef alan: "${target}"`);
+      continue;
+    }
+    if (!headerSet.has(header)) {
+      invalidHeaders.push(header);
+      errors.push(`Dosyada bulunmayan başlık: "${header}"`);
+      continue;
+    }
+    if (usedTargets.has(target)) {
+      duplicateTargets.push(target as TargetField);
+      errors.push(`Birden fazla sütun "${target}" alanına eşlenmiş.`);
+    }
+    usedTargets.add(target);
+  }
+
+  const missingRequired: TargetField[] = [];
+  if (requireAll) {
+    for (const req of REQUIRED_TARGET_FIELDS) {
+      if (!mapping[req] || !headerSet.has(mapping[req]!)) {
+        missingRequired.push(req);
+      }
+    }
+    if (missingRequired.length > 0) {
+      errors.push(`Eksik zorunlu alanlar: ${missingRequired.join(', ')}`);
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    missingRequired,
+    duplicateTargets,
+    invalidHeaders,
+    invalidTargets,
+  };
+}
+
+export function invertHeaderMapping(
+  byHeader: Record<string, TargetField | 'ignore'>
+): {
+  mapping: Partial<Record<TargetField, string>>;
+  duplicateTargets: TargetField[];
+  missingRequired: TargetField[];
+} {
+  const mapping: Partial<Record<TargetField, string>> = {};
+  const duplicateSet = new Set<TargetField>();
+
+  for (const [header, target] of Object.entries(byHeader)) {
+    if (target === 'ignore') continue;
+    if (mapping[target]) {
+      duplicateSet.add(target);
+    } else {
+      mapping[target] = header;
+    }
+  }
+
+  const missingRequired = REQUIRED_TARGET_FIELDS.filter((req) => !mapping[req]);
+  return { mapping, duplicateTargets: Array.from(duplicateSet), missingRequired };
+}
+
+export function matchSavedTemplate(
+  fileHeaders: string[],
+  templates: Array<{ template_name: string; mapping_json: Record<string, string> }>
+): { template_name: string; mapping_json: Partial<Record<TargetField, string>> } | null {
+  const headerSet = new Set(fileHeaders);
+  let best: { template_name: string; mapping_json: Partial<Record<TargetField, string>> } | null = null;
+  let bestHits = 0;
+
+  for (const tpl of templates) {
+    const entries = Object.entries(tpl.mapping_json || {}).filter(([, h]) => h && headerSet.has(h));
+    if (entries.length >= 3 && entries.length > bestHits) {
+      bestHits = entries.length;
+      best = {
+        template_name: tpl.template_name,
+        mapping_json: Object.fromEntries(entries) as Partial<Record<TargetField, string>>,
+      };
+    }
+  }
+  return best;
+}
+
 export function suggestColumnMapping(
   headers: string[],
   overrideMapping?: Partial<Record<TargetField, string>>
