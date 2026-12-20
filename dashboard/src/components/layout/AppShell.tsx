@@ -63,7 +63,7 @@ export function AppShell({
   return (
     <div
       className={`min-h-screen bg-[#f4f6fa] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 transition-[padding] duration-300 ${
-        collapsed ? 'lg:pl-[64px]' : 'lg:pl-56'
+        collapsed ? 'lg:pl-[68px]' : 'lg:pl-[288px]'
       }`}
     >
       <Sidebar
