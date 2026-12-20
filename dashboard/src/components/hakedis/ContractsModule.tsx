@@ -435,8 +435,11 @@ export function ContractsModule({
       subtitle: project?.name || '',
       orientation: 'landscape',
       meta: [
-        { label: 'Toplam Sozlesme', value: String(filteredContracts.length) },
-        { label: 'Durum Filtresi', value: statusFilter === 'all' ? 'Tumu' : CONTRACT_STATUS_LABELS[statusFilter] },
+        { label: 'Toplam Sozlesme', value: String(filtered.length) },
+        {
+          label: 'Durum Filtresi',
+          value: statusFilter === 'all' ? 'Tumu' : CONTRACT_STATUS_LABELS[statusFilter as ContractStatus] || statusFilter,
+        },
       ],
       columns: [
         { header: 'Sozlesme No', widthRatio: 0.14 },
@@ -447,10 +450,10 @@ export function ContractsModule({
         { header: 'Guncel Bedel', widthRatio: 0.12, align: 'right' },
         { header: 'Vers.', widthRatio: 0.08, align: 'right' },
       ],
-      rows: filteredContracts.map((c) => [
+      rows: filtered.map((c) => [
         c.contract_no,
         c.name,
-        c.company_name || '-',
+        c.subcontractor_name || c.contractor_name || c.employer_name || '-',
         CONTRACT_TYPE_LABELS[c.contract_type],
         CONTRACT_STATUS_LABELS[c.status],
         fmtCurrencyTR(c.current_amount, c.currency),
@@ -459,7 +462,7 @@ export function ContractsModule({
       summary: [
         {
           label: 'Toplam Guncel Bedel',
-          value: fmtCurrencyTR(filteredContracts.reduce((a, c) => a + Number(c.current_amount || 0), 0)),
+          value: fmtCurrencyTR(filtered.reduce((a, c) => a + Number(c.current_amount || 0), 0)),
           bold: true,
         },
       ],

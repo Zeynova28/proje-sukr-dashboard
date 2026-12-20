@@ -14,6 +14,7 @@ import {
   Wallet01Icon,
 } from '@hugeicons/core-free-icons';
 import { supabase, type Profile, type Project } from '@/lib/supabase';
+import { fmtCurrencyTR } from '@/lib/sozlesmePozCalc';
 import {
   calcDeductionTotals,
   calcKapakSummary,
@@ -283,7 +284,31 @@ function HakedisContent({ profile }: { profile: Profile }) {
     setSaving(true);
     setMsg(null);
     try {
-      // 1) Sözleşme başlık bilgilerini ve avans/teminat oranlarını kapakla eşitle
+      // 1) Sözleşme finansal hareketlerinden gerçek avans ve teminat bakiyelerini hesapla
+      const { data: finData } = await supabase
+        .from('contract_financial_movements')
+        .select('movement_category, movement_type, amount')
+        .eq('contract_id', activeContract.id);
+
+      const movements = (finData ?? []) as Array<{ movement_category: string; movement_type: string; amount: number }>;
+      const advanceGivenSum = movements
+        .filter((m) => m.movement_category === 'avans' && m.movement_type === 'odeme')
+        .reduce((s, m) => s + Number(m.amount || 0), 0);
+      const advanceOffsetSum = movements
+        .filter((m) => m.movement_category === 'avans' && (m.movement_type === 'mahsup' || m.movement_type === 'kesinti'))
+        .reduce((s, m) => s + Number(m.amount || 0), 0);
+      const bondTakenSum = movements
+        .filter((m) => m.movement_category === 'teminat' && (m.movement_type === 'kesinti' || m.movement_type === 'odeme'))
+        .reduce((s, m) => s + Number(m.amount || 0), 0);
+      const bondRefundSum = movements
+        .filter((m) => m.movement_category === 'teminat' && m.movement_type === 'iade')
+        .reduce((s, m) => s + Number(m.amount || 0), 0);
+
+      const effectiveAdvance =
+        advanceGivenSum > 0 ? Math.max(0, advanceGivenSum - advanceOffsetSum) : Number(activeContract.advance_amount ?? 0);
+      const netBondBalance = Math.max(0, bondTakenSum - bondRefundSum);
+
+      // 2) Sözleşme başlık bilgilerini ve gerçek avans/teminat oran + bakiyelerini kapakla eşitle
       const nextReport: HakedisReport = {
         ...report,
         contract_no: activeContract.contract_no,
@@ -293,7 +318,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
         site_location: activeContract.site_name || report.site_location,
         work_name: activeContract.name || report.work_name,
         kdv_rate: Number(activeContract.kdv_rate ?? report.kdv_rate),
-        advance_given: Number(activeContract.advance_amount ?? 0),
+        advance_given: effectiveAdvance,
         advance_rate: Number(activeContract.advance_deduction_rate ?? 0),
         collateral_rate: Number(activeContract.cash_bond_rate ?? 0),
       };
@@ -315,7 +340,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
         );
       if (repErr) throw repErr;
 
-      // 2) Sözleşme pozlarını keşif/icmal tablosuna aktar
+      // 3) Sözleşme pozlarını (ve onaylı önceki dönem miktarlarını) keşif/icmal tablosuna aktar
       const { data: posData, error: posErr } = await supabase
         .from('contract_positions')
         .select('*')
@@ -324,20 +349,45 @@ function HakedisContent({ profile }: { profile: Profile }) {
       if (posErr) throw posErr;
 
       const cPositions = (posData ?? []) as Array<{
+        id: string;
         poz_no: string;
         name: string;
         work_group: string;
         unit: string;
         contract_qty: number;
         unit_price: number;
+        prev_approved_qty?: number;
+        curr_approved_qty?: number;
       }>;
 
-      const existingCodes = new Set(icmalItems.map((i) => i.contract_code));
+      const existingMap = new Map(icmalItems.map((i) => [i.contract_code, i]));
       let nextRow = icmalItems.length;
       let added = 0;
+      let updated = 0;
 
       for (const cp of cPositions) {
-        if (existingCodes.has(cp.poz_no)) continue;
+        const existing = existingMap.get(cp.poz_no);
+        if (existing) {
+          // Mevcut icmal satırını güncel sözleşme miktarı ve birim fiyatıyla senkronize et
+          const { error: upErr } = await supabase
+            .from('hakedis_icmal_items')
+            .update({
+              discovery_qty: Number(cp.contract_qty || 0),
+              unit_price: Number(cp.unit_price || 0),
+            })
+            .eq('id', existing.id);
+          if (!upErr) {
+            setIcmalItems((prev) =>
+              prev.map((i) =>
+                i.id === existing.id
+                  ? { ...i, discovery_qty: Number(cp.contract_qty || 0), unit_price: Number(cp.unit_price || 0) }
+                  : i
+              )
+            );
+            updated++;
+          }
+          continue;
+        }
         nextRow += 1;
         const sheetIdx = String(((nextRow - 1) % 11) + 1).padStart(2, '0');
         const { data: ins } = await supabase
@@ -362,7 +412,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
       }
 
       setMsg(
-        `${activeContract.contract_no} (v${activeContract.current_version}) bilgileri ve avans/teminat oranları kapağa aktarıldı. ${added} yeni poz icmale eklendi.`
+        `${activeContract.contract_no} (v${activeContract.current_version}) kapağa aktarıldı. Kalan avans: ${fmtCurrencyTR(effectiveAdvance)}, Net teminat: ${fmtCurrencyTR(netBondBalance)}. ${added} yeni poz eklendi, ${updated} poz güncellendi.`
       );
     } catch (err) {
       setMsg(`Aktarım hatası: ${(err as Error).message}`);

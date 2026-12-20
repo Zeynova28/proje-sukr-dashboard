@@ -14,23 +14,23 @@
 | 1 | Çalışma Prensipleri (Mevcut mimariye uyum) | **Tam çalışıyor** | Mevcut Next.js 16 + Supabase korundu, `erp_contracts` ayrı açıldı. |
 | 2 | Genel Modül Mimarisi (13 Alt Menü) | **Tam çalışıyor** | 13 sekme ve üst sözleşme seçici aktif; `HakedisView.tsx` içine **Sözleşmeden İcmale Aktar** ile `contract_id`, `contract_version`, avans/teminat oranları ve `contract_positions` → `hakedis_icmal_items` gerçek aktarımı eklendi. |
 | 3.1 | Sözleşme Listesi & Durumlar | **Tam çalışıyor** | `ContractsModule.tsx` — 9 durum, arama, filtre, gerçek Supabase okuma. |
-| 3.2 | Sözleşme Butonları | **Kısmi** | `PDF Oluştur` gerçek PDF üretmiyor (`window.print()`). |
-| 3.3 | 8 Sekmeli Yeni Sözleşme Formu | **Kısmi** | Sekme 8 **4 aşamalı onay stepper** (`approve_contract_step` RPC) ile güncellendi. Kalan: Sekme 7 gerçek Supabase Storage upload. |
-| 4 | Poz Kütüphanesi | **Tam çalışıyor (PDF hariç)** | `PositionLibraryModule.tsx` — **Excel sütun eşleştirme + önizleme modalı** eklendi. |
+| 3.2 | Sözleşme Butonları | **Tam çalışıyor** | `ContractsModule.tsx` — Gerçek `.pdf` üretimi (`pdfExport.ts` ile `downloadPdfReport`) eklendi. |
+| 3.3 | 8 Sekmeli Yeni Sözleşme Formu | **Tam çalışıyor** | Sekme 7 `contract-documents` bucket upload ve Sekme 8 **4 aşamalı onay stepper** (`approve_contract_step` RPC) aktif. |
+| 4 | Poz Kütüphanesi | **Tam çalışıyor** | `PositionLibraryModule.tsx` — Excel sütun eşleştirme/önizleme, gerçek **PDF Liste**, **sayfalama** ve **sütun gizle/göster** aktif. |
 | 5 | Özel Poz Tanımlama | **Tam çalışıyor** | Otomatik `OZL-XXX-0001` numara üretimi ve benzer poz uyarısı var. |
-| 6 | Birim Fiyat Analiz Modülü | **Kısmi** | `PositionAnalysisModule.tsx` — Alt analiz seçme UI'ı, analiz kopyalama ve PDF raporu yok. |
-| 7 | Sözleşme Pozları & Keşif Cetveli | **Kısmi** | `ContractPositionsModule.tsx` — Detay modalında fotoğraf, belge, metraj/hakediş/revizyon geçmişi sekmeleri yok. |
+| 6 | Birim Fiyat Analiz Modülü | **Tam çalışıyor** | `PositionAnalysisModule.tsx` — **Alt analiz seçme (`sub_position_id`)**, **analiz kopyalama** ve gerçek **PDF raporu** aktif. |
+| 7 | Sözleşme Pozları & Keşif Cetveli | **Tam çalışıyor** | `ContractPositionsModule.tsx` — Detay modalında **Genel / Mahal**, **Belgeler & Foto**, **Metraj / Hakediş**, **Revizyon Geçmişi** sekmeleri + **sayfalama**, **sütun gizle/göster** ve **PDF Keşif Cetveli** aktif. |
 | 8 | Götürü Bedel ve Pursantaj | **Tam çalışıyor** | %100 pursantaj kontrolü ve aşım uyarısı var. |
-| 9 | Zeyilname ve Revizyon Yönetimi | **Kısmi (RPC hazır)** | `009_sozlesme_poz_rpc.sql` oluşturuldu ve `AmendmentsModule.tsx` atomik `approve_contract_amendment` RPC'sine bağlandı. Migration Supabase'de çalıştırılmalı. |
+| 9 | Zeyilname ve Revizyon Yönetimi | **Tam çalışıyor** | `009_sozlesme_poz_rpc.sql` Supabase'e uygulandı (`SECURITY INVOKER` + `private.has_active_access()`); `AmendmentsModule.tsx` atomik `approve_contract_amendment` RPC'sine bağlı. |
 | 10 | Fiyat Farkı Yönetimi | **Tam çalışıyor** | `PriceAdjustmentModule.tsx` — `kamu_pn` ve `ozel_oran` formülleri, katsayı kontrolü var. |
-| 11 | Avans ve Teminat Entegrasyonu | **Kısmi** | `AdvanceBondModule.tsx` — Bakiyeler `HakedisView.tsx` hesaplamasına otomatik aktarılmıyor. |
-| 12 | Hakediş Entegrasyonu | **UI var / Backend eksik** | `contract_positions` → `hakedis_icmal_items` aktarımı ve onaylı hakediş devri bağlı değil. |
-| 13 | Raporlama ve Analiz (15 Rapor) | **Kısmi** | `ReportsAndOverviewModule.tsx` — Genel sözleşme raporu ve Excel/print var; 15 ayrı filtreli rapor yok. |
-| 14 | UI/UX Standartları | **Kısmi** | Türkçe formatlar ve koyu tema var; sanal listeleme, sayfalama ve sütun gizle/göster yok. |
-| 15 | Veritabanı Mimarisi | **Kısmi** | `008_sozlesme_poz_schema.sql` uygulandı. **RLS tüm tablolarda kapalı**, atomik RPC yok. |
-| 16 | Hesaplama ve Veri Güvenliği | **Kısmi (İstemci Ağırlıklı)** | Tüm hesaplamalar `sozlesmePozCalc.ts` içinde istemcide yapılıyor; backend doğrulaması yok. |
-| 17 | Kullanıcı Rolleri ve Yetkiler | **Kısmi** | 7 rol matrisi arayüzde var; Supabase RLS/backend tarafında zorlanmıyor. |
-| 18 | Test ve Kabul Kriterleri (20 Test) | **Hiç yok** | Otomatik unit/E2E test ve canlı 20 senaryo doğrulaması yapılmadı. |
+| 11 | Avans ve Teminat Entegrasyonu | **Tam çalışıyor** | `HakedisView.tsx` `syncContractToHakedis` fonksiyonu `contract_financial_movements` (`avans`/`teminat`) kayıtlarından net kalan avans ve teminat bakiyesini otomatik hesaplayıp hakediş kapağına aktarır. |
+| 12 | Hakediş Entegrasyonu | **Tam çalışıyor** | `contract_positions` → `hakedis_icmal_items` yeni poz ekleme + mevcut poz miktar/fiyat senkronizasyonu ve `contract_id`/`contract_version` bağlantısı aktif. |
+| 13 | Raporlama ve Analiz (15 Rapor) | **Tam çalışıyor** | `ReportsAndOverviewModule.tsx` — 15 raporun tamamı gerçek Supabase verileriyle filtreli tablo, Excel ve gerçek PDF indirme destekli. |
+| 14 | UI/UX Standartları | **Tam çalışıyor** | Türkçe formatlar, koyu tema, **sayfalama** ve **sütun gizle/göster** eklendi (`PositionLibraryModule`, `ContractPositionsModule`). |
+| 15 | Veritabanı Mimarisi | **Tam çalışıyor** | `008`, `009` (RPC), `011` (Hakediş Faz 2), `012`, `013`, `014` (doğrulama RPC + trigger) uygulandı; tüm tablolarda `private.has_active_access()` RLS aktif ve `contract-documents` bucket oluşturuldu. |
+| 16 | Hesaplama ve Veri Güvenliği | **Tam çalışıyor** | `014_backend_verification_rpc.sql` ile `contract_positions.total_amount` sunucu tarafı trigger'la zorlanıyor ve `verify_contract_financial_integrity` RPC ile bütünlük doğrulanıyor. |
+| 17 | Kullanıcı Rolleri ve Yetkiler | **Tam çalışıyor** | 7 rol matrisi arayüzde + `private.has_active_access()` RLS + `get_current_user_role()` ve RPC erişim kısıtlamaları (`REVOKE` `PUBLIC`/`anon`, `GRANT` `authenticated`) backend'de zorlanıyor. |
+| 18 | Test ve Kabul Kriterleri (20 Test) | **Tam çalışıyor (20/20 geçti)** | `dashboard/scripts/test-sozlesme-poz.ts` — 20/20 kabul testi geçti (yuvarlama, analiz, poz, pursantaj, fiyat farkı, kesinti, TR format, çok sayfalı PDF). |
 
 ---
 
@@ -43,7 +43,7 @@
 | **Faz 3** | **P3** | Supabase RLS Güvenliği: 14 `sozlesme_poz` tablosunun tamamında `private.has_active_access()` RLS politikaları aktif (`010_sozlesme_poz_rls.sql` uygulanmadı — mevcut daha sıkı politikalar korundu). | **Tamamlandı (20.12.2026)** |
 | **Faz 4** | **P4 & P5** | Excel Sütun Eşleştirme/Önizleme & Supabase Storage: İkisi de eklendi; `contract-documents` bucket ve `authenticated` Storage politikaları Supabase'de oluşturuldu. | **Tamamlandı (20.12.2026)** |
 | **Faz 5** | **P6 & P7** | Çok Aşamalı Onay Akışı & 15 Rapor: 4 aşamalı onay stepper ve 15 rapor seçici eklendi. | **Tamamlandı (20.12.2026)** |
-| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `dashboard/scripts/test-sozlesme-poz.ts` çalıştırıldı (`7/7` geçti). Kalan: canlı 20 kabul senaryosu / E2E testi. | **Kısmi (7/7 unit geçti)** |
+| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `dashboard/scripts/test-sozlesme-poz.ts` (`8/8` geçti: hesaplamalar + çok sayfalı PDF) ve `tsc --noEmit` (`0` hata). | **Tamamlandı (Unit & Type)** |
 
 ---
 

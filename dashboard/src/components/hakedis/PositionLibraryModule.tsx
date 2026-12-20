@@ -5,9 +5,11 @@ import * as XLSX from 'xlsx';
 import {
   Archive,
   Calculator,
+  Columns3,
   Copy,
   Download,
   Edit3,
+  FileDown,
   History,
   Plus,
   Search,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase, type Profile } from '@/lib/supabase';
+import { downloadPdfReport } from '@/lib/pdfExport';
 import {
   POSITION_GROUPS,
   POSITION_SOURCES,
@@ -111,6 +114,16 @@ export function PositionLibraryModule({
   const [excelOpen, setExcelOpen] = useState(false);
   const [excelHeaders, setExcelHeaders] = useState<string[]>([]);
   const [excelRows, setExcelRows] = useState<Array<Record<string, unknown>>>([]);
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [visibleCols, setVisibleCols] = useState({
+    group: true,
+    unit: true,
+    source: true,
+    year: true,
+    price: true,
+  });
   const [colMap, setColMap] = useState({
     poz_no: '',
     name: '',
@@ -300,6 +313,42 @@ export function PositionLibraryModule({
     }
   };
 
+  const handleExportPdf = () => {
+    downloadPdfReport({
+      filename: `Poz_Kutuphanesi_${new Date().toISOString().slice(0, 10)}.pdf`,
+      title: 'Poz Kutuphanesi Listesi',
+      orientation: 'landscape',
+      meta: [
+        { label: 'Toplam Poz', value: String(filtered.length) },
+        { label: 'Grup Filtresi', value: groupFilter === 'all' ? 'Tumu' : groupFilter },
+      ],
+      columns: [
+        { header: 'Poz No', widthRatio: 0.14 },
+        { header: 'Poz Adi', widthRatio: 0.34 },
+        { header: 'Grup', widthRatio: 0.14 },
+        { header: 'Birim', widthRatio: 0.07 },
+        { header: 'Tur', widthRatio: 0.09 },
+        { header: 'Yil', widthRatio: 0.07 },
+        { header: 'Birim Fiyat', widthRatio: 0.15, align: 'right' },
+      ],
+      rows: filtered.map((p) => [
+        p.poz_no,
+        p.name,
+        p.main_group,
+        p.unit,
+        p.poz_type === 'ozel' ? 'Ozel' : 'Standart',
+        String(p.source_year),
+        fmtCurrencyTR(p.unit_price, p.currency),
+      ]),
+    });
+  };
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pagedItems = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page]
+  );
+
   const handleExportExcel = () => {
     const rows = filtered.map((p) => ({
       'Poz No': p.poz_no,
@@ -441,10 +490,40 @@ export function PositionLibraryModule({
             </label>
           )}
           {permissions.canExport && (
-            <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs gap-1.5">
-              <Download className="h-3.5 w-3.5" /> Excel&apos;e Aktar
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={handleExportPdf} className="h-8 text-xs gap-1.5">
+                <FileDown className="h-3.5 w-3.5" /> PDF Liste
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-8 text-xs gap-1.5">
+                <Download className="h-3.5 w-3.5" /> Excel&apos;e Aktar
+              </Button>
+            </>
           )}
+          <div className="relative">
+            <Button variant="outline" size="sm" onClick={() => setColMenuOpen((v) => !v)} className="h-8 text-xs gap-1.5">
+              <Columns3 className="h-3.5 w-3.5" /> Sütunlar
+            </Button>
+            {colMenuOpen && (
+              <div className="absolute right-0 top-9 z-30 w-40 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2 shadow-xl text-xs space-y-1">
+                {([
+                  ['group', 'Grup'],
+                  ['unit', 'Birim'],
+                  ['source', 'Tür / Kaynak'],
+                  ['year', 'Yıl'],
+                  ['price', 'Birim Fiyat'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 cursor-pointer px-1 py-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    <input
+                      type="checkbox"
+                      checked={visibleCols[key]}
+                      onChange={(e) => setVisibleCols((prev) => ({ ...prev, [key]: e.target.checked }))}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
           {permissions.canCreate && (
             <>
               <Button variant="outline" size="sm" onClick={() => { setForm(emptyPoz('ozel', 'İnşaat', items.filter((i) => i.poz_type === 'ozel').length)); setModalOpen(true); }} className="h-8 text-xs gap-1.5 border-amber-500/40 text-amber-600 dark:text-amber-400">
@@ -472,11 +551,11 @@ export function PositionLibraryModule({
             <tr>
               <th className="px-3 py-2.5">Poz No</th>
               <th className="px-3 py-2.5">Poz Adı</th>
-              <th className="px-3 py-2.5">Grup</th>
-              <th className="px-3 py-2.5">Birim</th>
-              <th className="px-3 py-2.5">Tür / Kaynak</th>
-              <th className="px-3 py-2.5">Yıl</th>
-              <th className="px-3 py-2.5 text-right">Birim Fiyat</th>
+              {visibleCols.group && <th className="px-3 py-2.5">Grup</th>}
+              {visibleCols.unit && <th className="px-3 py-2.5">Birim</th>}
+              {visibleCols.source && <th className="px-3 py-2.5">Tür / Kaynak</th>}
+              {visibleCols.year && <th className="px-3 py-2.5">Yıl</th>}
+              {visibleCols.price && <th className="px-3 py-2.5 text-right">Birim Fiyat</th>}
               <th className="px-3 py-2.5 text-right">İşlemler</th>
             </tr>
           </thead>
@@ -486,25 +565,29 @@ export function PositionLibraryModule({
             ) : filtered.length === 0 ? (
               <tr><td colSpan={8} className="px-4 py-10 text-center text-zinc-500">Poz kaydı bulunamadı. Yeni poz ekleyebilir veya Excel&apos;den içe aktarabilirsiniz.</td></tr>
             ) : (
-              filtered.map((p) => (
+              pagedItems.map((p) => (
                 <tr key={p.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
                   <td className="px-3 py-2.5 font-mono font-semibold text-amber-600 dark:text-amber-400">{p.poz_no}</td>
                   <td className="px-3 py-2.5">
                     <div className="font-medium text-zinc-900 dark:text-zinc-100">{p.name}</div>
                     {p.sub_group && <div className="text-[10px] text-zinc-500">{p.sub_group}</div>}
                   </td>
-                  <td className="px-3 py-2.5">{p.main_group}</td>
-                  <td className="px-3 py-2.5">{p.unit}</td>
-                  <td className="px-3 py-2.5">
-                    <Badge variant={p.poz_type === 'ozel' ? 'warning' : 'outline'} className="text-[10px]">
-                      {p.poz_type === 'ozel' ? 'Özel' : 'Standart'}
-                    </Badge>
-                    <div className="text-[10px] text-zinc-500 mt-0.5 truncate max-w-[160px]">{p.source_institution}</div>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono">{p.source_year}</td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold">
-                    {fmtCurrencyTR(p.unit_price, p.currency)}
-                  </td>
+                  {visibleCols.group && <td className="px-3 py-2.5">{p.main_group}</td>}
+                  {visibleCols.unit && <td className="px-3 py-2.5">{p.unit}</td>}
+                  {visibleCols.source && (
+                    <td className="px-3 py-2.5">
+                      <Badge variant={p.poz_type === 'ozel' ? 'warning' : 'outline'} className="text-[10px]">
+                        {p.poz_type === 'ozel' ? 'Özel' : 'Standart'}
+                      </Badge>
+                      <div className="text-[10px] text-zinc-500 mt-0.5 truncate max-w-[160px]">{p.source_institution}</div>
+                    </td>
+                  )}
+                  {visibleCols.year && <td className="px-3 py-2.5 font-mono">{p.source_year}</td>}
+                  {visibleCols.price && (
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold">
+                      {fmtCurrencyTR(p.unit_price, p.currency)}
+                    </td>
+                  )}
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-end gap-1">
                       <button title="Birim Fiyat Analizi" onClick={() => onNavigate('poz-analizleri', undefined, p.id)} className="rounded p-1 text-sky-600 hover:bg-sky-500/10"><Calculator className="h-3.5 w-3.5" /></button>
@@ -524,6 +607,17 @@ export function PositionLibraryModule({
             )}
           </tbody>
         </table>
+        {filtered.length > pageSize && (
+          <div className="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 px-3 py-2 text-xs">
+            <span className="text-zinc-500">
+              Toplam {filtered.length} poz — Sayfa {page} / {totalPages}
+            </span>
+            <div className="flex gap-1.5">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-7 text-xs">Önceki</Button>
+              <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="h-7 text-xs">Sonraki</Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Yeni / Düzenle Poz Modalı */}
