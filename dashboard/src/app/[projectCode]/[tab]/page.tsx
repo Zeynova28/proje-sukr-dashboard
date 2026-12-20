@@ -7,15 +7,23 @@ const SLUG_TO_TAB: Record<string, DashboardTab> = {
   overview: 'overview',
   panel: 'panel',
   gorevler: 'tasks',
+  tasks: 'tasks',
   destek: 'support',
+  support: 'support',
   matris: 'matrix',
+  matrix: 'matrix',
   haftalik: 'weekly',
+  weekly: 'weekly',
   sozlesmeler: 'contracts',
+  contracts: 'contracts',
   maliyet: 'cost',
+  cost: 'cost',
   'satin-alma': 'procurement',
   procurement: 'procurement',
   ajanda: 'agenda',
+  agenda: 'agenda',
   ajans: 'agency',
+  agency: 'agency',
 };
 
 async function ProjectTabContent({
