@@ -204,100 +204,29 @@ export function PozYonetimiHub({ projectId, projectName }: PozYonetimiHubProps) 
     void loadAll();
   };
 
-  // Poz Güncelleme Merkezi: Seçili satırları uygula (eski fiyatlar position_price_versions içinde korunur, onaylı bütçelere DOKUNULMAZ!)
+  // Poz Güncelleme Merkezi: Seçili satırları tek PostgreSQL transaction (RPC) ile uygula
   const applyStagingRows = async (rows: ImportStagingRow[]) => {
-    let applied = 0;
-    for (const r of rows) {
-      if (r.review_status === 'uygulandi') continue;
+    const pendingRows = rows.filter((r) => r.review_status !== 'uygulandi');
+    if (pendingRows.length === 0) return;
 
-      if (r.change_type === 'yeni') {
-        const { data: created } = await supabase
-          .from('position_library')
-          .insert({
-            poz_no: r.poz_no,
-            name: r.new_name,
-            main_group: r.work_group || 'İnşaat',
-            unit: r.new_unit || 'adet',
-            poz_type: 'standart',
-            classification: 'resmi',
-            status: 'aktif',
-            price_method: 'resmi_kaynak',
-            source_id: r.source_id,
-            source_year: r.publication_year,
-            publication_period: r.publication_period,
-            unit_price: Number(r.new_price || 0),
-            unit_cost: Number(r.new_price || 0),
-            technical_spec: r.technical_spec || '',
-            created_by: userName,
-          })
-          .select()
-          .single();
+    const jobIds = Array.from(new Set(pendingRows.map((r) => r.import_job_id).filter(Boolean)));
+    let totalApplied = 0;
 
-        if (created) {
-          await supabase.from('position_price_versions').insert({
-            position_id: created.id,
-            source_id: r.source_id,
-            price_year: r.publication_year,
-            publication_period: r.publication_period,
-            effective_date: new Date().toISOString().slice(0, 10),
-            unit_price: Number(r.new_price || 0),
-            change_type: 'yeni',
-            source_note: 'Güncelleme Merkezi',
-            created_by: userName,
-          });
-        }
-      } else if (r.existing_position_id && (r.change_type === 'fiyat_degisti' || r.change_type === 'aciklama_degisti' || r.change_type === 'birim_degisti')) {
-        // Önce yeni yıl/dönem versiyonunu kaydet (eski fiyatlar silinmez)
-        await supabase.from('position_price_versions').insert({
-          position_id: r.existing_position_id,
-          source_id: r.source_id,
-          price_year: r.publication_year,
-          publication_period: r.publication_period,
-          effective_date: new Date().toISOString().slice(0, 10),
-          previous_price: r.old_price,
-          unit_price: Number(r.new_price || 0),
-          change_type: r.change_type,
-          source_note: 'Güncelleme Merkezi Onayı',
-          created_by: userName,
-        });
-
-        await supabase
-          .from('position_library')
-          .update({
-            name: r.new_name || r.old_name,
-            unit: r.new_unit || r.old_unit,
-            unit_price: Number(r.new_price || 0),
-            source_year: r.publication_year,
-            publication_period: r.publication_period,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', r.existing_position_id);
-
-        // Eşleşen özel pozlara bildirim işareti bırak (özel poz analizini DEĞİŞTİRME)
-        await supabase
-          .from('position_mappings')
-          .update({
-            has_source_change_alert: true,
-            source_change_note: `${r.poz_no}: ${CHANGE_TYPE_LABELS[r.change_type]} (${fmtCurrencyTR(r.old_price || 0)} → ${fmtCurrencyTR(r.new_price || 0)})`,
-          })
-          .eq('official_position_id', r.existing_position_id);
-      }
-
-      await supabase.from('position_import_staging').update({ review_status: 'uygulandi' }).eq('id', r.id);
-      await supabase.from('position_change_logs').insert({
-        position_id: r.existing_position_id,
-        source_id: r.source_id,
-        poz_no: r.poz_no,
-        action: `staging_${r.change_type}`,
-        change_summary: `${CHANGE_TYPE_LABELS[r.change_type]} onaylandı (onaylı proje bütçeleri değiştirilmedi).`,
-        old_value: { name: r.old_name, unit: r.old_unit, price: r.old_price },
-        new_value: { name: r.new_name, unit: r.new_unit, price: r.new_price },
-        changed_by: userName,
+    for (const jobId of jobIds) {
+      const idsForJob = pendingRows.filter((r) => r.import_job_id === jobId).map((r) => r.id);
+      const { data, error } = await supabase.rpc('publish_staging_updates', {
+        p_job_id: jobId,
+        p_staging_ids: idsForJob,
+        p_publisher: userName,
       });
-      applied += 1;
+      if (error) {
+        notify(`Yayımlama engellendi (geri alındı): ${error.message}`);
+        return;
+      }
+      totalApplied += Number((data as { applied?: number } | null)?.applied ?? 0);
     }
 
-    notify(`${applied} poz güncellemesi uygulandı. Eski fiyatlar versiyonlarda korundu; onaylı bütçeler değiştirilmedi.`);
+    notify(`${totalApplied} poz güncellemesi atomik transaction ile yayımlandı. Eski fiyatlar korundu; onaylı bütçeler değiştirilmedi.`);
     setSelectedStagingIds([]);
     void loadAll();
   };

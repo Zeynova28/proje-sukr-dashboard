@@ -705,6 +705,21 @@ export function PozImportPanel({
     if (previewRows.length === 0) return;
     setSending(true);
     try {
+      // Aynı hash daha önce işlendiyse mükerrer yüklemeyi durdur
+      if (fileHash) {
+        const { data: dupDoc } = await supabase
+          .from('source_documents')
+          .select('id, file_name, created_at')
+          .eq('content_hash', fileHash)
+          .limit(1)
+          .maybeSingle();
+        if (dupDoc) {
+          onNotify(`Aynı içerik hash'ine (${fileHash}) sahip dosya daha önce yüklendi: "${dupDoc.file_name}". Tekrar işlenmedi.`);
+          setSending(false);
+          return;
+        }
+      }
+
       const diff = classifyImportDiff(previewRows, positions, sourceId || null);
       const { data: job, error: jobErr } = await supabase
         .from('source_import_jobs')
