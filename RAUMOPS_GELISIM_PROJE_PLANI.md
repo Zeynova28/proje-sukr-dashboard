@@ -1,9 +1,9 @@
 # RaumOps — Gelişim Proje Planı (Şantiye ERP: Sözleşme ve Poz Yönetimi)
 
-> **Son Güncelleme:** 20.12.2026
-> **Mimari:** Next.js 16 (App Router) + Supabase (PostgreSQL)
+> **Son Güncelleme:** 21.12.2026
+> **Mimari:** Next.js 16 (App Router) + Supabase (PostgreSQL) + Vercel (`santiyem`)
 > **Supabase Proje Ref:** `kbapqpmvuhxrvkiwgijz`
-> **Derleme Durumu:** `npx tsc --noEmit` → `0` hata
+> **Derleme Durumu:** `next build` → **`55/55` sayfa, `0` hata** | Vercel Production → **`READY`**
 
 ---
 
@@ -27,7 +27,7 @@
 | 12 | Hakediş Entegrasyonu | **Tam çalışıyor** | `contract_positions` → `hakedis_icmal_items` yeni poz ekleme + mevcut poz miktar/fiyat senkronizasyonu ve `contract_id`/`contract_version` bağlantısı aktif. |
 | 13 | Raporlama ve Analiz (15 Rapor) | **Tam çalışıyor** | `ReportsAndOverviewModule.tsx` — 15 raporun tamamı gerçek Supabase verileriyle filtreli tablo, Excel ve gerçek PDF indirme destekli. |
 | 14 | UI/UX Standartları | **Tam çalışıyor** | Türkçe formatlar, koyu tema, **sayfalama** ve **sütun gizle/göster** eklendi (`PositionLibraryModule`, `ContractPositionsModule`). |
-| 15 | Veritabanı Mimarisi | **Tam çalışıyor** | `008`, `009` (RPC), `011` (Hakediş Faz 2), `012`, `013`, `014` (doğrulama RPC + trigger) uygulandı; tüm tablolarda `private.has_active_access()` RLS aktif ve `contract-documents` bucket oluşturuldu. |
+| 15 | Veritabanı Mimarisi | **Tam çalışıyor** | `008`–`020` migration'ları (`parties`, `cost_centers`, `wbs_nodes`, `stock_movements`, `employees`, `timesheets`, `purchase_requests/orders`, `invoices`, `journal_entries/lines` dahil) uygulandı; `pg_trgm` `extensions` şemasında; tüm tablolarda `private.has_active_access()` RLS aktif; `contract-documents` bucket hazır. |
 | 16 | Hesaplama ve Veri Güvenliği | **Tam çalışıyor** | `014_backend_verification_rpc.sql` ile `contract_positions.total_amount` sunucu tarafı trigger'la zorlanıyor ve `verify_contract_financial_integrity` RPC ile bütünlük doğrulanıyor. |
 | 17 | Kullanıcı Rolleri ve Yetkiler | **Tam çalışıyor** | 7 rol matrisi arayüzde + `private.has_active_access()` RLS + `get_current_user_role()` ve RPC erişim kısıtlamaları (`REVOKE` `PUBLIC`/`anon`, `GRANT` `authenticated`) backend'de zorlanıyor. |
 | 18 | Test ve Kabul Kriterleri (20 Test) | **Tam çalışıyor (20/20 geçti)** | `dashboard/scripts/test-sozlesme-poz.ts` — 20/20 kabul testi geçti (yuvarlama, analiz, poz, pursantaj, fiyat farkı, kesinti, TR format, çok sayfalı PDF). |
@@ -43,7 +43,7 @@
 | **Faz 3** | **P3** | Supabase RLS Güvenliği: 14 `sozlesme_poz` tablosunun tamamında `private.has_active_access()` RLS politikaları aktif (`010_sozlesme_poz_rls.sql` uygulanmadı — mevcut daha sıkı politikalar korundu). | **Tamamlandı (20.12.2026)** |
 | **Faz 4** | **P4 & P5** | Excel Sütun Eşleştirme/Önizleme & Supabase Storage: İkisi de eklendi; `contract-documents` bucket ve `authenticated` Storage politikaları Supabase'de oluşturuldu. | **Tamamlandı (20.12.2026)** |
 | **Faz 5** | **P6 & P7** | Çok Aşamalı Onay Akışı & 15 Rapor: 4 aşamalı onay stepper ve 15 rapor seçici eklendi. | **Tamamlandı (20.12.2026)** |
-| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `dashboard/scripts/test-sozlesme-poz.ts` (`8/8` geçti: hesaplamalar + çok sayfalı PDF) ve `tsc --noEmit` (`0` hata). | **Tamamlandı (Unit & Type)** |
+| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `test-sozlesme-poz.ts` (`20/20`), `test-smart-poz.ts` (`12/12`), `test-smart-poz-extended.ts` (`8/8`, 50k poz `4.3 ms`), `next build` (`55/55`). | **Tamamlandı (Unit, Perf & Build)** |
 
 ---
 
@@ -56,8 +56,9 @@
 - [x] **P5 — Gerçek Dosya Yükleme (Supabase Storage)** (`ContractsModule.tsx` Sekme 7 + `contract-documents` bucket ve politikaları oluşturuldu)
 - [x] **P6 — Çok Aşamalı Onay Akışı** (`ContractsModule.tsx` Sekme 8 4 aşamalı stepper eklendi)
 - [x] **P7 — Detaylı 15 Rapor & UI İyileştirmeleri (Sayfalama, Sütun Gizle/Göster, Poz Detay Sekmeleri)** (`ReportsAndOverviewModule.tsx` içine 15 rapor seçici eklendi)
-- [x] **P8 — Otomatik Testler ve 20 Kabul Kriteri Doğrulaması** (`dashboard/scripts/test-sozlesme-poz.ts` çalıştırıldı — `7/7` geçti)
+- [x] **P8 — Otomatik Testler ve 20 Kabul Kriteri Doğrulaması** (`test-sozlesme-poz.ts` `20/20`, `test-smart-poz.ts` `12/12`, `test-smart-poz-extended.ts` `8/8`)
 - [x] **Ek — `011_hakedis_phase2_schema.sql`** (`hakedis_payments`, `subcontractor_material_issues`, `project_cost_entries`, `contract_final_accounts`, `hakedis_labor_logs` ve `private.has_active_access()` RLS ile Supabase'e uygulandı)
+- [x] **Ek — `015`–`020` Akıllı Poz Kütüphanesi & Çekirdek ERP Şeması** (`position_sources`, `project_positions`, immutability trigger'ları, atomik `publish_staging_updates` RPC, `pg_trgm` `extensions` şemasında, `parties`, `cost_centers`, `wbs_nodes`, `stock_movements`, `employees`, `timesheets`, `purchase_requests/orders`, `invoices`, `journal_entries/lines`)
 
 ---
 
