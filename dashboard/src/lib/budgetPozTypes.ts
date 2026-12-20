@@ -4,6 +4,7 @@ export type BudgetSubTab =
   | 'genel'
   | 'projeler'
   | 'poz-butce'
+  | 'poz-yonetimi'
   | 'poz-analiz'
   | 'malzeme'
   | 'iscilik'
@@ -26,6 +27,7 @@ export const BUDGET_MENU_ITEMS: BudgetMenuDef[] = [
   { id: 'genel', label: 'Genel Bakış', shortLabel: 'Genel Bakış', description: 'Bütün projelerin bütçe ve maliyet durumu' },
   { id: 'projeler', label: 'Proje Bütçeleri', shortLabel: 'Proje Bütçesi', description: 'Proje bütçesi oluşturma ve versiyon yönetimi' },
   { id: 'poz-butce', label: 'Poz Bazlı Bütçe', shortLabel: 'Poz Bütçesi', description: 'Pozların bütçe ve miktar tanımları' },
+  { id: 'poz-yonetimi', label: 'Poz Yönetimi & Kütüphane', shortLabel: 'Poz Yönetimi', description: 'Akıllı poz kütüphanesi, otomatik çekme, Poz Dedektifi ve güncelleme merkezi' },
   { id: 'poz-analiz', label: 'Poz Maliyet Analizi', shortLabel: 'Poz Analizi', description: 'Her pozun gerçek maliyet hesaplaması' },
   { id: 'malzeme', label: 'Malzeme Maliyetleri', shortLabel: 'Malzeme', description: 'Satın alma taahhütleri ve stok tüketimi' },
   { id: 'iscilik', label: 'İşçilik Maliyetleri', shortLabel: 'İşçilik', description: 'Puantaj ve personel giderleri' },

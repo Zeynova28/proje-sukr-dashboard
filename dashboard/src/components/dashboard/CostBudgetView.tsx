@@ -59,6 +59,7 @@ import {
 } from '@/components/budget/BudgetModals';
 import { BudgetOverviewPanel } from '@/components/budget/BudgetOverviewPanel';
 import { BudgetPozDetailPanel } from '@/components/budget/BudgetPozDetailPanel';
+import { PozYonetimiHub } from '@/components/poz/PozYonetimiHub';
 import {
   ForecastEacPanel,
   OverheadPanel,
@@ -528,6 +529,10 @@ export function CostBudgetView({
           onDeletePos={handleDeletePosition}
           onOpenLibraryImport={() => void openLibraryImport()}
         />
+      )}
+
+      {activeTab === 'poz-yonetimi' && (
+        <PozYonetimiHub projectId={project?.id} projectName={project?.name} />
       )}
 
       {activeTab === 'poz-analiz' && (
