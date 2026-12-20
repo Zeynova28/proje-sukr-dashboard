@@ -10,7 +10,8 @@ CREATE OR REPLACE FUNCTION public.approve_contract_amendment(
 )
 RETURNS JSONB
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_amend RECORD;
@@ -18,6 +19,10 @@ DECLARE
   v_new_version INT;
   v_new_amount NUMERIC(18,2);
 BEGIN
+  IF NOT private.has_active_access() THEN
+    RAISE EXCEPTION 'Yetkisiz erişim.';
+  END IF;
+
   SELECT * INTO v_amend
   FROM public.contract_amendments
   WHERE id = p_amendment_id
@@ -88,7 +93,8 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.approve_contract_amendment(UUID, TEXT) TO anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.approve_contract_amendment(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.approve_contract_amendment(UUID, TEXT) TO authenticated;
 
 -- Çok aşamalı sözleşme onayı RPC
 CREATE OR REPLACE FUNCTION public.approve_contract_step(
@@ -99,7 +105,8 @@ CREATE OR REPLACE FUNCTION public.approve_contract_step(
 )
 RETURNS JSONB
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_contract RECORD;
@@ -107,6 +114,10 @@ DECLARE
   v_next_status TEXT;
   v_approvals JSONB;
 BEGIN
+  IF NOT private.has_active_access() THEN
+    RAISE EXCEPTION 'Yetkisiz erişim.';
+  END IF;
+
   SELECT * INTO v_contract
   FROM public.erp_contracts
   WHERE id = p_contract_id
@@ -161,4 +172,5 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.approve_contract_step(UUID, TEXT, TEXT, TEXT) TO anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.approve_contract_step(UUID, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.approve_contract_step(UUID, TEXT, TEXT, TEXT) TO authenticated;

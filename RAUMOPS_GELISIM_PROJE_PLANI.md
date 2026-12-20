@@ -39,24 +39,25 @@
 | Faz | Görev | Kapsam ve Çıktı | Durum |
 |---|---|---|---|
 | **Faz 1** | **P1** | Sözleşme ↔ Hakediş Entegrasyonu: `contract_positions` ve avans/teminat bakiyelerinin `HakedisView.tsx` içine otomatik aktarılması, `contract_id` / `contract_version` bağlantısı. | **Tamamlandı (20.12.2026)** |
-| **Faz 2** | **P2** | Atomik RPC & Backend Doğrulaması: `009_sozlesme_poz_rpc.sql` oluşturuldu (`approve_contract_amendment`, `approve_contract_step`). | **Kod tamam (SQL uygulanmalı)** |
-| **Faz 3** | **P3** | Supabase RLS Güvenliği: `010_sozlesme_poz_rls.sql` hazırlandı. | **SQL hazır (uygulanmalı)** |
-| **Faz 4** | **P4 & P5** | Excel Sütun Eşleştirme/Önizleme & Supabase Storage: İkisi de eklendi (`contract-documents` bucket oluşturulmalı). | **Tamamlandı (20.12.2026)** |
+| **Faz 2** | **P2** | Atomik RPC & Backend Doğrulaması: `009_sozlesme_poz_rpc.sql` (`approve_contract_amendment`, `approve_contract_step`) `SECURITY INVOKER` + `private.has_active_access()` ile Supabase'e uygulandı. | **Tamamlandı (20.12.2026)** |
+| **Faz 3** | **P3** | Supabase RLS Güvenliği: 14 `sozlesme_poz` tablosunun tamamında `private.has_active_access()` RLS politikaları aktif (`010_sozlesme_poz_rls.sql` uygulanmadı — mevcut daha sıkı politikalar korundu). | **Tamamlandı (20.12.2026)** |
+| **Faz 4** | **P4 & P5** | Excel Sütun Eşleştirme/Önizleme & Supabase Storage: İkisi de eklendi; `contract-documents` bucket ve `authenticated` Storage politikaları Supabase'de oluşturuldu. | **Tamamlandı (20.12.2026)** |
 | **Faz 5** | **P6 & P7** | Çok Aşamalı Onay Akışı & 15 Rapor: 4 aşamalı onay stepper ve 15 rapor seçici eklendi. | **Tamamlandı (20.12.2026)** |
-| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `sozlesmePozCalc.ts` unit testleri ve 20 kabul senaryosunun canlı doğrulanması. | Bekliyor |
+| **Faz 6** | **P8** | Test & Kabul Doğrulaması: `dashboard/scripts/test-sozlesme-poz.ts` çalıştırıldı (`7/7` geçti). Kalan: canlı 20 kabul senaryosu / E2E testi. | **Kısmi (7/7 unit geçti)** |
 
 ---
 
 ## 3. Öncelikli Görev Listesi
 
 - [x] **P1 — Sözleşme ↔ Hakediş Entegrasyonu** (`syncContractToHakedis` + `contract_id` / `contract_version` bağlantısı eklendi)
-- [x] **P2 — Atomik Zeyilname Onay RPC & Backend Doğrulaması** (`009_sozlesme_poz_rpc.sql` yazıldı, `AmendmentsModule.tsx` bağlandı — Supabase SQL Editor'de çalıştırılmalı)
-- [x] **P3 — Supabase RLS Politikaları** (`010_sozlesme_poz_rls.sql` oluşturuldu — incelendikten sonra Supabase SQL Editor'de çalıştırılmalı)
+- [x] **P2 — Atomik Zeyilname Onay RPC & Backend Doğrulaması** (`009_sozlesme_poz_rpc.sql` `SECURITY INVOKER` + `private.has_active_access()` ile Supabase'e uygulandı)
+- [x] **P3 — Supabase RLS Politikaları** (Tüm tablolarda `private.has_active_access()` RLS zaten aktif olduğu doğrulandı; `010_sozlesme_poz_rls.sql` içindeki `USING (true)` politikaları uygulanmadı)
 - [x] **P4 — Excel Sütun Eşleştirme & Önizleme** (`PositionLibraryModule.tsx` içine eklendi)
-- [x] **P5 — Gerçek Dosya Yükleme (Supabase Storage)** (`ContractsModule.tsx` Sekme 7 `contract-documents` bucket upload eklendi)
+- [x] **P5 — Gerçek Dosya Yükleme (Supabase Storage)** (`ContractsModule.tsx` Sekme 7 + `contract-documents` bucket ve politikaları oluşturuldu)
 - [x] **P6 — Çok Aşamalı Onay Akışı** (`ContractsModule.tsx` Sekme 8 4 aşamalı stepper eklendi)
 - [x] **P7 — Detaylı 15 Rapor & UI İyileştirmeleri (Sayfalama, Sütun Gizle/Göster, Poz Detay Sekmeleri)** (`ReportsAndOverviewModule.tsx` içine 15 rapor seçici eklendi)
-- [x] **P8 — Otomatik Testler ve 20 Kabul Kriteri Doğrulaması** (`dashboard/scripts/test-sozlesme-poz.ts` oluşturuldu — 7/7 hesaplama testi)
+- [x] **P8 — Otomatik Testler ve 20 Kabul Kriteri Doğrulaması** (`dashboard/scripts/test-sozlesme-poz.ts` çalıştırıldı — `7/7` geçti)
+- [x] **Ek — `011_hakedis_phase2_schema.sql`** (`hakedis_payments`, `subcontractor_material_issues`, `project_cost_entries`, `contract_final_accounts`, `hakedis_labor_logs` ve `private.has_active_access()` RLS ile Supabase'e uygulandı)
 
 ---
 
