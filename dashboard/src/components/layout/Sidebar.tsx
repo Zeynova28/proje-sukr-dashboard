@@ -172,7 +172,7 @@ function SidebarContent({
   return (
     <div className="flex h-full bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 select-none">
       {/* 1. EN SOL İKON RAYI (monday.com stili: ikon + kısa etiket) */}
-      <div className="flex w-[68px] shrink-0 flex-col items-center border-r border-zinc-200 dark:border-zinc-800 bg-[#f6f7fb] dark:bg-zinc-950">
+      <div className="flex w-[76px] shrink-0 flex-col items-center border-r border-zinc-200 dark:border-zinc-800 bg-[#f6f7fb] dark:bg-zinc-950">
         {/* Üst Logo Alanı (Header ile birebir h-16 hizalı) */}
         <div className="flex h-16 w-full shrink-0 items-center justify-center border-b border-zinc-200 dark:border-zinc-800">
           <Link
@@ -235,7 +235,7 @@ function SidebarContent({
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
                 <span
-                  className={`max-w-[60px] truncate text-[10px] leading-tight ${
+                  className={`max-w-[70px] truncate text-[10px] leading-tight ${
                     isActive
                       ? 'font-semibold text-zinc-950 dark:text-white'
                       : 'font-medium text-zinc-500 dark:text-zinc-400'
@@ -419,10 +419,10 @@ function SidebarContent({
 export function Sidebar(props: SidebarProps) {
   return (
     <>
-      {/* Masaüstü Çift Raylı Sidebar (İkon Rayı 68px + Alt Menü 220px) */}
+      {/* Masaüstü Çift Raylı Sidebar (İkon Rayı 76px + Alt Menü 220px) */}
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden border-r border-zinc-200 dark:border-zinc-800 transition-[width] duration-300 lg:block ${
-          props.collapsed ? 'w-[68px]' : 'w-[288px]'
+          props.collapsed ? 'w-[76px]' : 'w-[296px]'
         }`}
       >
         <SidebarContent {...props} />

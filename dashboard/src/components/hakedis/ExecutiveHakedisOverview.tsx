@@ -331,14 +331,14 @@ export function ExecutiveHakedisOverview({
           <button
             type="button"
             onClick={() => onNavigate('gelir-hakedisi')}
-            className="group rounded-2xl border border-slate-700/70 bg-slate-900/95 p-3.5 text-left transition hover:border-emerald-500/60 hover:bg-slate-800/95 cursor-pointer"
+            className="group rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3.5 text-left transition hover:border-emerald-500/60 hover:bg-zinc-800/95 cursor-pointer"
           >
             <div className="flex items-start gap-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400">
                 <HugeiconsIcon icon={Coins01Icon} size={18} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[10px] font-medium text-slate-400">Toplam Gelir Hakedişi</p>
+                <p className="truncate text-[10px] font-medium text-zinc-400">Toplam Gelir Hakedişi</p>
                 <p className="mt-0.5 text-base font-bold tabular-nums text-white">{fmtCurrencyTR(metrics.totalIncome)}</p>
                 <p className="mt-0.5 text-[10px] font-medium text-emerald-400">{metrics.incomeCount} hakediş</p>
               </div>
@@ -348,14 +348,14 @@ export function ExecutiveHakedisOverview({
           <button
             type="button"
             onClick={() => onNavigate('gider-hakedisi')}
-            className="group rounded-2xl border border-slate-700/70 bg-slate-900/95 p-3.5 text-left transition hover:border-rose-500/60 hover:bg-slate-800/95 cursor-pointer"
+            className="group rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3.5 text-left transition hover:border-rose-500/60 hover:bg-zinc-800/95 cursor-pointer"
           >
             <div className="flex items-start gap-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-400">
                 <HugeiconsIcon icon={Coins01Icon} size={18} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[10px] font-medium text-slate-400">Toplam Gider Hakedişi</p>
+                <p className="truncate text-[10px] font-medium text-zinc-400">Toplam Gider Hakedişi</p>
                 <p className="mt-0.5 text-base font-bold tabular-nums text-white">{fmtCurrencyTR(metrics.totalExpense)}</p>
                 <p className="mt-0.5 text-[10px] font-medium text-rose-400">{metrics.expenseCount} hakediş</p>
               </div>
@@ -365,16 +365,16 @@ export function ExecutiveHakedisOverview({
           <button
             type="button"
             onClick={() => onNavigate('fatura-tahsilat')}
-            className="group rounded-2xl border border-slate-700/70 bg-slate-900/95 p-3.5 text-left transition hover:border-violet-500/60 hover:bg-slate-800/95 cursor-pointer"
+            className="group rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3.5 text-left transition hover:border-violet-500/60 hover:bg-zinc-800/95 cursor-pointer"
           >
             <div className="flex items-start gap-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-400">
                 <HugeiconsIcon icon={Clock01Icon} size={18} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[10px] font-medium text-slate-400">Tahsilat Bekleyen</p>
+                <p className="truncate text-[10px] font-medium text-zinc-400">Tahsilat Bekleyen</p>
                 <p className="mt-0.5 text-base font-bold tabular-nums text-white">{fmtCurrencyTR(metrics.pendingReceivables)}</p>
-                <p className="mt-0.5 text-[10px] text-slate-400">İşveren açık bakiye</p>
+                <p className="mt-0.5 text-[10px] text-zinc-400">İşveren açık bakiye</p>
               </div>
             </div>
           </button>
@@ -382,16 +382,16 @@ export function ExecutiveHakedisOverview({
           <button
             type="button"
             onClick={() => onNavigate('fatura-tahsilat')}
-            className="group rounded-2xl border border-slate-700/70 bg-slate-900/95 p-3.5 text-left transition hover:border-amber-500/60 hover:bg-slate-800/95 cursor-pointer"
+            className="group rounded-2xl border border-zinc-800 bg-zinc-900/95 p-3.5 text-left transition hover:border-amber-500/60 hover:bg-zinc-800/95 cursor-pointer"
           >
             <div className="flex items-start gap-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 text-amber-400">
                 <HugeiconsIcon icon={Wallet01Icon} size={18} />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[10px] font-medium text-slate-400">Ödeme Bekleyen</p>
+                <p className="truncate text-[10px] font-medium text-zinc-400">Ödeme Bekleyen</p>
                 <p className="mt-0.5 text-base font-bold tabular-nums text-white">{fmtCurrencyTR(metrics.pendingPayables)}</p>
-                <p className="mt-0.5 text-[10px] text-slate-400">Taşeron açık borç</p>
+                <p className="mt-0.5 text-[10px] text-zinc-400">Taşeron açık borç</p>
               </div>
             </div>
           </button>
@@ -417,10 +417,10 @@ export function ExecutiveHakedisOverview({
         {/* Orta 2'li Analiz Satırı */}
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
           {/* Proje İlerleme (Blok × Kat İmalat Matrisi) */}
-          <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-xs font-bold text-white">Proje İlerleme <span className="font-normal text-slate-400">(Blok × Kat İmalat Matrisi)</span></h3>
+                <h3 className="text-xs font-bold text-white">Proje İlerleme <span className="font-normal text-zinc-400">(Blok × Kat İmalat Matrisi)</span></h3>
               </div>
               <button
                 type="button"
@@ -431,7 +431,7 @@ export function ExecutiveHakedisOverview({
               </button>
             </div>
             <div className="space-y-2.5 text-xs">
-              <div className="grid grid-cols-[1.2fr_0.5fr_0.6fr_1fr_0.5fr] gap-2 border-b border-slate-800 pb-1.5 text-[10px] font-semibold text-slate-400">
+              <div className="grid grid-cols-[1.2fr_0.5fr_0.6fr_1fr_0.5fr] gap-2 border-b border-zinc-800 pb-1.5 text-[10px] font-semibold text-zinc-400">
                 <span>İş Grubu</span>
                 <span className="text-right">Ağırlık</span>
                 <span className="text-right">Gerç.</span>
@@ -440,10 +440,10 @@ export function ExecutiveHakedisOverview({
               </div>
               {progressGroups.map((g) => (
                 <div key={g.section} className="grid grid-cols-[1.2fr_0.5fr_0.6fr_1fr_0.5fr] items-center gap-2">
-                  <span className="truncate font-medium text-slate-200">{g.section}</span>
-                  <span className="text-right tabular-nums text-slate-400">%{g.weight}</span>
-                  <span className="text-right tabular-nums text-slate-200">%{g.progress}</span>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                  <span className="truncate font-medium text-zinc-200">{g.section}</span>
+                  <span className="text-right tabular-nums text-zinc-400">%{g.weight}</span>
+                  <span className="text-right tabular-nums text-zinc-200">%{g.progress}</span>
+                  <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all"
                       style={{ width: `${Math.min(100, Math.max(0, g.progress))}%` }}
@@ -452,11 +452,11 @@ export function ExecutiveHakedisOverview({
                   <span className="text-right tabular-nums font-semibold text-white">%{g.progress}</span>
                 </div>
               ))}
-              <div className="grid grid-cols-[1.2fr_0.5fr_0.6fr_1fr_0.5fr] items-center gap-2 border-t border-slate-800 pt-2.5">
+              <div className="grid grid-cols-[1.2fr_0.5fr_0.6fr_1fr_0.5fr] items-center gap-2 border-t border-zinc-800 pt-2.5">
                 <span className="font-bold text-amber-400">Ağırlıklı Genel İlerleme</span>
                 <span className="text-right tabular-nums font-semibold text-white">%100</span>
                 <span />
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
+                <div className="h-2.5 overflow-hidden rounded-full bg-zinc-800">
                   <div
                     className="h-full rounded-full bg-amber-400 transition-all"
                     style={{ width: `${Math.min(100, Math.max(0, metrics.weightedProgress))}%` }}
@@ -468,10 +468,10 @@ export function ExecutiveHakedisOverview({
           </div>
 
           {/* Gelir - Gider - Kârlılık Trendi */}
-          <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold text-white">Gelir – Gider – Kârlılık Trendi <span className="font-normal text-slate-400">(Aylık)</span></h3>
-              <div className="flex items-center gap-3 text-[10px] text-slate-300">
+              <h3 className="text-xs font-bold text-white">Gelir – Gider – Kârlılık Trendi <span className="font-normal text-zinc-400">(Aylık)</span></h3>
+              <div className="flex items-center gap-3 text-[10px] text-zinc-300">
                 <span className="inline-flex items-center gap-1"><i className="size-2 rounded-xs bg-sky-500" /> Gelir</span>
                 <span className="inline-flex items-center gap-1"><i className="size-2 rounded-xs bg-rose-500" /> Gider</span>
                 <span className="inline-flex items-center gap-1"><i className="size-2 rounded-xs bg-emerald-400" /> Brüt Kâr</span>
@@ -479,8 +479,8 @@ export function ExecutiveHakedisOverview({
             </div>
 
             {metrics.monthlySeries.length === 0 ? (
-              <div className="flex h-44 flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 text-center">
-                <p className="text-xs text-slate-400">Henüz aylık trend verisi oluşmadı.</p>
+              <div className="flex h-44 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 text-center">
+                <p className="text-xs text-zinc-400">Henüz aylık trend verisi oluşmadı.</p>
                 <button
                   type="button"
                   onClick={() => onNavigate('gelir-hakedisi')}
@@ -509,7 +509,7 @@ export function ExecutiveHakedisOverview({
                         />
                       </div>
                       <span className="text-[10px] font-medium text-emerald-400">{fmtShortTL(pt.kar)}</span>
-                      <span className="text-[10px] text-slate-400">{pt.label}</span>
+                      <span className="text-[10px] text-zinc-400">{pt.label}</span>
                     </div>
                   );
                 })}
@@ -525,12 +525,12 @@ export function ExecutiveHakedisOverview({
               key={c.sub}
               type="button"
               onClick={() => onNavigate(c.sub)}
-              className="group flex flex-col justify-between rounded-xl border border-slate-700/70 bg-slate-900/95 p-3 text-left transition hover:border-amber-400/60 hover:bg-slate-800/95 cursor-pointer"
+              className="group flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/95 p-3 text-left transition hover:border-amber-400/60 hover:bg-zinc-800/95 cursor-pointer"
             >
               <HugeiconsIcon icon={c.icon} size={20} className={c.tint} />
               <div className="mt-2.5">
                 <p className="truncate text-[11px] font-semibold text-white">{c.label}</p>
-                <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-400 group-hover:text-amber-300">
+                <div className="mt-0.5 flex items-center justify-between text-[10px] text-zinc-400 group-hover:text-amber-300">
                   <span className="truncate">{c.value}</span>
                   <HugeiconsIcon icon={ArrowRight01Icon} size={11} />
                 </div>
@@ -540,11 +540,11 @@ export function ExecutiveHakedisOverview({
         </div>
 
         {/* Son Hakedişler Tablosu */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-white">Son Hakedişler</h3>
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-lg bg-slate-800 p-0.5 text-[11px]">
+              <div className="inline-flex rounded-lg bg-zinc-800 p-0.5 text-[11px]">
                 {[
                   { id: 'all', label: 'Tümü' },
                   { id: 'gelir', label: 'Gelir (İşveren)' },
@@ -555,7 +555,7 @@ export function ExecutiveHakedisOverview({
                     type="button"
                     onClick={() => setTableFilter(f.id as typeof tableFilter)}
                     className={`rounded-md px-2.5 py-1 font-medium transition cursor-pointer ${
-                      tableFilter === f.id ? 'bg-amber-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+                      tableFilter === f.id ? 'bg-amber-400 text-slate-950 font-semibold' : 'text-zinc-300 hover:text-white'
                     }`}
                   >
                     {f.label}
@@ -575,7 +575,7 @@ export function ExecutiveHakedisOverview({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-[10px] font-semibold text-slate-400">
+                <tr className="border-b border-zinc-800 text-[10px] font-semibold text-zinc-400">
                   <th className="py-2 pr-2">#</th>
                   <th className="py-2 pr-2">Hakediş No</th>
                   <th className="py-2 pr-2">Tür</th>
@@ -591,7 +591,7 @@ export function ExecutiveHakedisOverview({
               <tbody>
                 {filteredReports.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-8 text-center text-slate-400">
+                    <td colSpan={10} className="py-8 text-center text-zinc-400">
                       Seçili filtrede hakediş kaydı bulunmuyor.
                       <div className="mt-2 flex justify-center gap-2">
                         <button
@@ -620,18 +620,18 @@ export function ExecutiveHakedisOverview({
                     const party = isInc ? `İşveren – ${r.employer_name || '—'}` : `Taşeron – ${r.contractor_name || '—'}`;
                     const closed = net > 0 && Number(r.collected_or_paid_amount || 0) >= net - 0.01;
                     return (
-                      <tr key={r.id} className="border-b border-slate-800/80 hover:bg-slate-800/50">
-                        <td className="py-2.5 pr-2 text-slate-400">{idx + 1}</td>
+                      <tr key={r.id} className="border-b border-zinc-800 hover:bg-zinc-800/50">
+                        <td className="py-2.5 pr-2 text-zinc-400">{idx + 1}</td>
                         <td className="py-2.5 pr-2 font-semibold text-white">{r.report_no}</td>
                         <td className="py-2.5 pr-2">
                           <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold text-white ${isInc ? 'bg-emerald-600' : 'bg-sky-600'}`}>
                             {isInc ? 'Gelir' : 'Gider'}
                           </span>
                         </td>
-                        <td className="py-2.5 pr-2 text-slate-200">{party}</td>
-                        <td className="py-2.5 pr-2 text-slate-400">{r.manufacturing_period || '—'}</td>
+                        <td className="py-2.5 pr-2 text-zinc-200">{party}</td>
+                        <td className="py-2.5 pr-2 text-zinc-400">{r.manufacturing_period || '—'}</td>
                         <td className="py-2.5 pr-2 text-right tabular-nums text-white">{fmtCurrencyTR(gross)}</td>
-                        <td className="py-2.5 pr-2 text-right tabular-nums text-slate-300">{fmtCurrencyTR(ded)}</td>
+                        <td className="py-2.5 pr-2 text-right tabular-nums text-zinc-300">{fmtCurrencyTR(ded)}</td>
                         <td className="py-2.5 pr-2 text-right tabular-nums font-bold text-white">{fmtCurrencyTR(net)}</td>
                         <td className="py-2.5 pr-2">
                           <span
@@ -651,7 +651,7 @@ export function ExecutiveHakedisOverview({
                             <button
                               type="button"
                               onClick={() => onNavigate(isInc ? 'gelir-hakedisi' : 'gider-hakedisi')}
-                              className="rounded-md p-1 text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer"
+                              className="rounded-md p-1 text-zinc-400 hover:bg-zinc-700 hover:text-white cursor-pointer"
                               title="Görüntüle"
                             >
                               <HugeiconsIcon icon={EyeIcon} size={14} />
@@ -659,7 +659,7 @@ export function ExecutiveHakedisOverview({
                             <button
                               type="button"
                               onClick={() => onNavigate(isInc ? 'gelir-hakedisi' : 'gider-hakedisi')}
-                              className="rounded-md p-1 text-slate-400 hover:bg-slate-700 hover:text-amber-300 cursor-pointer"
+                              className="rounded-md p-1 text-zinc-400 hover:bg-zinc-700 hover:text-amber-300 cursor-pointer"
                               title="Düzenle"
                             >
                               <HugeiconsIcon icon={Edit02Icon} size={14} />
@@ -679,7 +679,7 @@ export function ExecutiveHakedisOverview({
       {/* SAĞ ÖZET PANELİ */}
       <aside className="space-y-3.5">
         {/* Onay ve İşlem Durumu */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
           <h3 className="mb-3 flex items-center gap-2 text-xs font-bold text-white">
             <span className="size-2 rounded-full bg-amber-400" />
             Onay ve İşlem Durumu
@@ -695,9 +695,9 @@ export function ExecutiveHakedisOverview({
                 key={item.label}
                 type="button"
                 onClick={() => onNavigate(item.sub)}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-slate-800 cursor-pointer"
+                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left hover:bg-zinc-800 cursor-pointer"
               >
-                <span className="text-slate-300">{item.label}</span>
+                <span className="text-zinc-300">{item.label}</span>
                 <span className={`min-w-6 rounded-full px-2 py-0.5 text-center text-[10px] font-bold ${item.badge}`}>
                   {item.count}
                 </span>
@@ -707,7 +707,7 @@ export function ExecutiveHakedisOverview({
         </div>
 
         {/* Uyarılar ve Bildirimler */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
           <h3 className="mb-3 flex items-center gap-2 text-xs font-bold text-white">
             <HugeiconsIcon icon={Alert02Icon} size={14} className="text-amber-400" />
             Uyarılar ve Bildirimler
@@ -716,65 +716,65 @@ export function ExecutiveHakedisOverview({
             <button
               type="button"
               onClick={() => onNavigate('sozlesme-pozlari')}
-              className="flex w-full items-center justify-between rounded-lg bg-slate-800/70 px-2.5 py-2 text-left hover:bg-slate-800 cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg bg-zinc-800 px-2.5 py-2 text-left hover:bg-zinc-800 cursor-pointer"
             >
               <span className="text-rose-300">{metrics.overLimitCount} pozda miktar aşımı</span>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-slate-400" />
+              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-zinc-400" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('avans-teminat')}
-              className="flex w-full items-center justify-between rounded-lg bg-slate-800/70 px-2.5 py-2 text-left hover:bg-slate-800 cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg bg-zinc-800 px-2.5 py-2 text-left hover:bg-zinc-800 cursor-pointer"
             >
               <span className="text-amber-300">{metrics.expiringBondsCount} teminatın vadesi 30 günde doluyor</span>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-slate-400" />
+              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-zinc-400" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('gider-hakedisi')}
-              className="flex w-full items-center justify-between rounded-lg bg-slate-800/70 px-2.5 py-2 text-left hover:bg-slate-800 cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg bg-zinc-800 px-2.5 py-2 text-left hover:bg-zinc-800 cursor-pointer"
             >
               <span className="text-sky-300">{metrics.overdueSubCount} taşeron hakedişinin vadesi geçti</span>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-slate-400" />
+              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-zinc-400" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('fiyat-farki')}
-              className="flex w-full items-center justify-between rounded-lg bg-slate-800/70 px-2.5 py-2 text-left hover:bg-slate-800 cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg bg-zinc-800 px-2.5 py-2 text-left hover:bg-zinc-800 cursor-pointer"
             >
-              <span className="text-slate-300">Fiyat farkı endekslerini kontrol et</span>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-slate-400" />
+              <span className="text-zinc-300">Fiyat farkı endekslerini kontrol et</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={12} className="text-zinc-400" />
             </button>
           </div>
         </div>
 
         {/* Sözleşme Özeti */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
-          <h3 className="mb-3 text-xs font-bold text-white">Sözleşme Özeti <span className="font-normal text-slate-400">(Proje)</span></h3>
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
+          <h3 className="mb-3 text-xs font-bold text-white">Sözleşme Özeti <span className="font-normal text-zinc-400">(Proje)</span></h3>
           <div className="space-y-2 text-xs">
-            <div className="flex justify-between"><span className="text-slate-400">İlk Sözleşme Bedeli</span><span className="tabular-nums font-medium">{fmtCurrencyTR(metrics.initialContract)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-400">Güncel Sözleşme Bedeli</span><span className="tabular-nums font-semibold text-white">{fmtCurrencyTR(metrics.currentContract)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-400">Zeyilname Toplamı</span><span className="tabular-nums text-amber-400">{metrics.amendmentDiff >= 0 ? '+' : ''}{fmtCurrencyTR(metrics.amendmentDiff)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-400">Gerçekleşen İmalat</span><span className="tabular-nums text-emerald-400">{fmtCurrencyTR(metrics.totalExpense)}</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-2"><span className="text-slate-300 font-medium">Kalan Sözleşme</span><span className="tabular-nums font-bold text-white">{fmtCurrencyTR(metrics.remainingContract)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">İlk Sözleşme Bedeli</span><span className="tabular-nums font-medium">{fmtCurrencyTR(metrics.initialContract)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">Güncel Sözleşme Bedeli</span><span className="tabular-nums font-semibold text-white">{fmtCurrencyTR(metrics.currentContract)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">Zeyilname Toplamı</span><span className="tabular-nums text-amber-400">{metrics.amendmentDiff >= 0 ? '+' : ''}{fmtCurrencyTR(metrics.amendmentDiff)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">Gerçekleşen İmalat</span><span className="tabular-nums text-emerald-400">{fmtCurrencyTR(metrics.totalExpense)}</span></div>
+            <div className="flex justify-between border-t border-zinc-800 pt-2"><span className="text-zinc-300 font-medium">Kalan Sözleşme</span><span className="tabular-nums font-bold text-white">{fmtCurrencyTR(metrics.remainingContract)}</span></div>
           </div>
         </div>
 
         {/* Proje Kârlılık Özeti */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/95 p-4 text-slate-100">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-slate-100">
           <h3 className="mb-3 text-xs font-bold text-white">Proje Kârlılık Özeti</h3>
           <div className="space-y-2 text-xs">
-            <div className="flex justify-between"><span className="text-slate-400">Gelir (İşveren)</span><span className="tabular-nums font-semibold text-emerald-400">{fmtCurrencyTR(metrics.totalIncome)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-400">Gider (Taşeron + Maliyet)</span><span className="tabular-nums text-rose-400">{fmtCurrencyTR(metrics.totalExpenseWithCost)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-400">Diğer Proje Giderleri</span><span className="tabular-nums text-slate-300">{fmtCurrencyTR(otherOverheadTotal)}</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-2">
+            <div className="flex justify-between"><span className="text-zinc-400">Gelir (İşveren)</span><span className="tabular-nums font-semibold text-emerald-400">{fmtCurrencyTR(metrics.totalIncome)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">Gider (Taşeron + Maliyet)</span><span className="tabular-nums text-rose-400">{fmtCurrencyTR(metrics.totalExpenseWithCost)}</span></div>
+            <div className="flex justify-between"><span className="text-zinc-400">Diğer Proje Giderleri</span><span className="tabular-nums text-zinc-300">{fmtCurrencyTR(otherOverheadTotal)}</span></div>
+            <div className="flex justify-between border-t border-zinc-800 pt-2">
               <span className="font-bold text-white">Net Kâr</span>
               <span className={`tabular-nums text-sm font-bold ${metrics.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                 {fmtCurrencyTR(metrics.netProfit)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Net Kâr Marjı</span>
+              <span className="text-zinc-400">Net Kâr Marjı</span>
               <span className="tabular-nums font-bold text-emerald-400">%{metrics.netMargin}</span>
             </div>
           </div>

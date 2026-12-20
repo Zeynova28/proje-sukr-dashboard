@@ -580,7 +580,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
       }
     >
       {/* Ana Kokpit Üst Araç Çubuğu: Sol Sekmeler + Sağ İnteraktif Aksiyonlar */}
-      <div className="space-y-2 rounded-2xl border border-slate-700/70 bg-slate-900/95 p-2 text-slate-100">
+      <div className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/95 p-2 text-slate-100">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1">
             {[
@@ -599,7 +599,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
                 className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   subModule === s.id
                     ? 'bg-amber-400 text-slate-950 font-semibold shadow-xs'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
                 {s.label}
@@ -621,7 +621,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
               </button>
               {newMenuOpen && (
                 <div
-                  className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                  className="absolute right-0 z-40 mt-1.5 w-56 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-2xl"
                   onMouseLeave={() => setNewMenuOpen(false)}
                 >
                   <button
@@ -630,7 +630,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
                       setNewMenuOpen(false);
                       handleSubNavigate('gelir-hakedisi');
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-emerald-600/20 hover:text-emerald-300 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-200 hover:bg-emerald-600/20 hover:text-emerald-300 cursor-pointer"
                   >
                     <HugeiconsIcon icon={Invoice01Icon} size={14} className="text-emerald-400" />
                     Yeni Gelir Hakedişi (İşveren)
@@ -641,7 +641,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
                       setNewMenuOpen(false);
                       handleSubNavigate('gider-hakedisi');
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-amber-500/20 hover:text-amber-300 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-200 hover:bg-amber-500/20 hover:text-amber-300 cursor-pointer"
                   >
                     <HugeiconsIcon icon={Wallet01Icon} size={14} className="text-amber-400" />
                     Yeni Gider Hakedişi (Taşeron)
@@ -652,7 +652,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
                       setNewMenuOpen(false);
                       handleSubNavigate('hakedis-hesaplama');
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-sky-500/20 hover:text-sky-300 cursor-pointer"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-zinc-200 hover:bg-sky-500/20 hover:text-sky-300 cursor-pointer"
                   >
                     <HugeiconsIcon icon={File01Icon} size={14} className="text-sky-400" />
                     16 Sayfa Hakediş Hesapla
@@ -664,14 +664,14 @@ function HakedisContent({ profile }: { profile: Profile }) {
             <button
               type="button"
               onClick={() => handleSubNavigate('sozlesmeler')}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-slate-700 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-zinc-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-zinc-700 cursor-pointer"
             >
               <HugeiconsIcon icon={Add01Icon} size={12} /> Yeni Sözleşme
             </button>
             <button
               type="button"
               onClick={() => handleSubNavigate('hakedis-raporlari')}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-slate-700 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-600 bg-zinc-800 px-2.5 text-xs font-medium text-slate-100 hover:bg-zinc-700 cursor-pointer"
             >
               Rapor Al
             </button>
@@ -715,7 +715,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
         </div>
 
         {/* İkincil Kompakt Alt Modül Çubuğu (Tüm uzman ekranlara tek tık) */}
-        <div className="flex gap-1 overflow-x-auto border-t border-slate-800 pt-2">
+        <div className="flex gap-1 overflow-x-auto border-t border-zinc-800 pt-2">
           {HAKEDIS_SUBMENUS.filter(
             (s) =>
               ![
@@ -735,7 +735,7 @@ function HakedisContent({ profile }: { profile: Profile }) {
               className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                 subModule === s.id
                   ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+                  : 'text-zinc-400 hover:bg-zinc-800 hover:text-slate-100'
               }`}
             >
               {s.shortLabel}
