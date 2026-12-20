@@ -105,10 +105,9 @@ export function Header({
         )}
 
         {activeProfile && (
-          <button
-            type="button"
-            onClick={() => setProfileOpen(true)}
-            title={activeProfile.full_name || activeProfile.email || 'Profil'}
+          <Link
+            href="/settings"
+            title={activeProfile.full_name || activeProfile.email || 'Profil ve Ayarlar'}
             className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 pl-1 pr-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
@@ -117,7 +116,7 @@ export function Header({
             <span className="hidden md:inline max-w-[120px] truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
               {activeProfile.full_name || activeProfile.email}
             </span>
-          </button>
+          </Link>
         )}
 
         {onSignOut && (

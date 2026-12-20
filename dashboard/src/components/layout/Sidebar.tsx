@@ -234,11 +234,11 @@ function SidebarContent({
           })}
         </nav>
 
-        {/* Alt Kısım: Yalnızca Büyük Ayarlar İkonu */}
+        {/* Alt Kısım: Yalnızca Büyük Ayarlar İkonu (/settings sayfasına gider) */}
         <div className="mt-2 flex w-full flex-col items-center border-t border-zinc-200 dark:border-zinc-800 px-1 py-2.5">
-          <button
-            type="button"
-            onClick={() => activeProfile && setProfileOpen(true)}
+          <Link
+            href="/settings"
+            onClick={() => isMobile && onClose()}
             title="Ayarlar"
             aria-label="Ayarlar"
             className="group flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors cursor-pointer"
@@ -249,7 +249,7 @@ function SidebarContent({
             <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
               Ayarlar
             </span>
-          </button>
+          </Link>
         </div>
       </div>
 
