@@ -168,11 +168,33 @@ export interface BudgetVersion {
   updated_at: string;
 }
 
+export type BudgetCostType =
+  | 'dogrudan'
+  | 'malzeme'
+  | 'iscilik'
+  | 'taseron'
+  | 'makine'
+  | 'nakliye'
+  | 'genel_gider'
+  | 'diger';
+
+export const BUDGET_COST_TYPE_LABELS: Record<BudgetCostType, string> = {
+  dogrudan: 'Doğrudan Maliyet',
+  malzeme: 'Malzeme',
+  iscilik: 'İşçilik',
+  taseron: 'Taşeron',
+  makine: 'Makine / Ekipman',
+  nakliye: 'Nakliye',
+  genel_gider: 'Genel Gider',
+  diger: 'Diğer',
+};
+
 export interface BudgetPosition {
   id: string;
   project_id: string;
   budget_version_id: string | null;
   position_library_id: string | null;
+  contract_id?: string | null;
   poz_code: string;
   poz_name: string;
   work_group: string;
@@ -217,6 +239,11 @@ export interface BudgetCostEntry {
   id: string;
   project_id: string;
   budget_position_id: string;
+  company_name?: string;
+  contract_id?: string | null;
+  block_id?: string | null;
+  cost_type?: BudgetCostType;
+  source_record_id?: string | null;
   source_module: SourceModule;
   financial_stage: FinancialStage;
   is_cost_recognized: boolean;

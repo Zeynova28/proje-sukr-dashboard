@@ -12,18 +12,20 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  BUDGET_COST_TYPE_LABELS,
   FINANCIAL_STAGE_LABELS,
   OVERHEAD_DEFAULT_CODES,
   OVERHEAD_METHOD_LABELS,
   SOURCE_MODULE_LABELS,
   WORK_GROUPS,
+  type BudgetCostType,
   type BudgetPosition,
   type FinancialStage,
   type OverheadAllocationMethod,
   type SourceModule,
 } from '@/lib/budgetPozTypes';
 import { calcPriceOverrunRate, formatTRY, shouldRecognizeCost } from '@/lib/budgetPozCalc';
-import type { LibraryPositionOption } from '@/lib/budgetPozApi';
+import type { ErpContractOption, LibraryPositionOption } from '@/lib/budgetPozApi';
 
 function ModalShell({
   open,
@@ -342,6 +344,7 @@ export function CostEntryModal({
   open,
   onClose,
   positions,
+  contracts = [],
   defaultPositionId,
   defaultSourceModule = 'satinalma',
   defaultStage = 'taahhut',
@@ -350,11 +353,15 @@ export function CostEntryModal({
   open: boolean;
   onClose: () => void;
   positions: BudgetPosition[];
+  contracts?: ErpContractOption[];
   defaultPositionId?: string;
   defaultSourceModule?: SourceModule;
   defaultStage?: FinancialStage;
   onSave: (payload: {
     budget_position_id: string;
+    contract_id?: string | null;
+    cost_type?: BudgetCostType;
+    company_name?: string;
     source_module: SourceModule;
     financial_stage: FinancialStage;
     document_no: string;
@@ -375,6 +382,9 @@ export function CostEntryModal({
 }) {
   const [saving, setSaving] = useState(false);
   const [positionId, setPositionId] = useState('');
+  const [contractId, setContractId] = useState('');
+  const [costType, setCostType] = useState<BudgetCostType>('dogrudan');
+  const [companyName, setCompanyName] = useState('');
   const [sourceModule, setSourceModule] = useState<SourceModule>(defaultSourceModule);
   const [stage, setStage] = useState<FinancialStage>(defaultStage);
   const [documentNo, setDocumentNo] = useState('');
@@ -396,6 +406,9 @@ export function CostEntryModal({
     setPositionId(pid);
     const pos = positions.find((p) => p.id === pid);
     setUnit(pos?.unit || 'm³');
+    setContractId(pos?.contract_id || '');
+    setCostType('dogrudan');
+    setCompanyName('');
     setSourceModule(defaultSourceModule);
     setStage(defaultStage);
     setDocumentNo('');
@@ -429,6 +442,9 @@ export function CostEntryModal({
     try {
       await onSave({
         budget_position_id: positionId,
+        contract_id: contractId || null,
+        cost_type: costType,
+        company_name: companyName,
         source_module: sourceModule,
         financial_stage: stage,
         document_no: documentNo,
@@ -480,6 +496,27 @@ export function CostEntryModal({
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className={labelCls}>Sözleşme (İlişkili)</label>
+            <select className={inputCls} value={contractId} onChange={(e) => setContractId(e.target.value)}>
+              <option value="">Sözleşme seçilmedi</option>
+              {contracts.map((c) => (
+                <option key={c.id} value={c.id}>{c.contract_no} – {c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className={labelCls}>Maliyet Türü</label>
+            <select className={inputCls} value={costType} onChange={(e) => setCostType(e.target.value as BudgetCostType)}>
+              {Object.entries(BUDGET_COST_TYPE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelCls}>Şirket / Birim</label>
+            <input className={inputCls} value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Örn: Raumops İnşaat" />
           </div>
           <div>
             <label className={labelCls}>Kaynak ERP Modülü</label>

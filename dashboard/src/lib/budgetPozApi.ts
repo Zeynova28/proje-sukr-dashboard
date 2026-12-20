@@ -104,6 +104,121 @@ export async function loadBudgetBundle(projectId: string): Promise<BudgetDataBun
   }
 }
 
+export interface ErpContractOption {
+  id: string;
+  contract_no: string;
+  name: string;
+  subcontractor_name?: string;
+  current_amount?: number;
+}
+
+export interface CrossModuleErpRecord {
+  id: string;
+  source: string;
+  code: string;
+  title: string;
+  party: string;
+  qty: number;
+  unit: string;
+  amount: number;
+  status: string;
+  date: string;
+}
+
+/**
+ * Seçilen poza ait diğer ERP modüllerindeki (module_records & hakedis_icmal_items)
+ * kayıtları tek sorgu ile birleştirir — veri adası oluşmasını engeller.
+ */
+export async function fetchCrossModulePozRecords(
+  projectId: string,
+  pozCode: string,
+  pozName: string
+): Promise<CrossModuleErpRecord[]> {
+  const codeTerm = pozCode.trim();
+  const nameToken = pozName.trim().split(/\s+/).slice(0, 2).join(' ');
+  const out: CrossModuleErpRecord[] = [];
+
+  try {
+    const [modRes, hkRes] = await Promise.all([
+      supabase
+        .from('module_records')
+        .select('id, module_key, code, title, party_name, quantity, unit, amount, status, record_date')
+        .eq('project_id', projectId)
+        .limit(300),
+      supabase
+        .from('hakedis_icmal_items')
+        .select('id, row_no, contract_code, description, discovery_qty, unit, unit_price, section')
+        .eq('project_id', projectId)
+        .limit(300),
+    ]);
+
+    const lowerCode = codeTerm.toLowerCase();
+    const lowerToken = nameToken.toLowerCase();
+
+    if (modRes.data) {
+      for (const r of modRes.data) {
+        const hay = `${r.code ?? ''} ${r.title ?? ''}`.toLowerCase();
+        if (
+          (lowerCode && hay.includes(lowerCode)) ||
+          (lowerToken.length >= 4 && hay.includes(lowerToken))
+        ) {
+          out.push({
+            id: `mod-${r.id}`,
+            source: String(r.module_key || 'erp'),
+            code: String(r.code || ''),
+            title: String(r.title || ''),
+            party: String(r.party_name || ''),
+            qty: Number(r.quantity || 0),
+            unit: String(r.unit || ''),
+            amount: Number(r.amount || 0),
+            status: String(r.status || ''),
+            date: String(r.record_date || ''),
+          });
+        }
+      }
+    }
+
+    if (hkRes.data) {
+      for (const h of hkRes.data) {
+        const hay = `${h.contract_code ?? ''} ${h.description ?? ''}`.toLowerCase();
+        if (
+          (lowerCode && hay.includes(lowerCode)) ||
+          (lowerToken.length >= 4 && hay.includes(lowerToken))
+        ) {
+          const qty = Number(h.discovery_qty || 0);
+          const price = Number(h.unit_price || 0);
+          out.push({
+            id: `hk-${h.id}`,
+            source: 'hakedis_icmal',
+            code: String(h.contract_code || `HK.${h.row_no}`),
+            title: String(h.description || ''),
+            party: String(h.section || 'Sözleşme İşleri'),
+            qty,
+            unit: String(h.unit || ''),
+            amount: qty * price,
+            status: 'Hakediş İcmal',
+            date: '',
+          });
+        }
+      }
+    }
+  } catch {
+    // Mevcut tablolarda erişim/şema hatası olsa bile poz detayını çökertme
+  }
+
+  return out;
+}
+
+export async function fetchErpContractOptions(projectId: string): Promise<ErpContractOption[]> {
+  const { data, error } = await supabase
+    .from('erp_contracts')
+    .select('id, contract_no, name, subcontractor_name, current_amount')
+    .eq('project_id', projectId)
+    .order('contract_no', { ascending: true });
+  if (error || !data) return [];
+  return data as ErpContractOption[];
+}
+
 export async function fetchLibraryPositions(): Promise<LibraryPositionOption[]> {
   const { data, error } = await supabase
     .from('position_library')
@@ -313,6 +428,11 @@ export async function createCostEntry(
   projectId: string,
   input: {
     budget_position_id: string;
+    company_name?: string;
+    contract_id?: string | null;
+    block_id?: string | null;
+    cost_type?: string;
+    source_record_id?: string | null;
     source_module: SourceModule;
     financial_stage: FinancialStage;
     document_no: string;
@@ -340,6 +460,11 @@ export async function createCostEntry(
       source_module: input.source_module,
       financial_stage: input.financial_stage,
       is_cost_recognized: recognized,
+      company_name: input.company_name?.trim() || '',
+      contract_id: input.contract_id || null,
+      block_id: input.block_id || null,
+      cost_type: input.cost_type || 'dogrudan',
+      source_record_id: input.source_record_id || null,
       document_no: input.document_no.trim(),
       party_name: input.party_name.trim(),
       description: input.description.trim(),
