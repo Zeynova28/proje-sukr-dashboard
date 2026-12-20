@@ -11,7 +11,7 @@ import {
   normalizeNumber,
   normalizePozCode,
   normalizeUnitStrict,
-} from './normalize.ts';
+} from './normalize';
 
 export type ImportPipelineState =
   | 'indirildi'
