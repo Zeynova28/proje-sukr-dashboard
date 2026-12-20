@@ -275,6 +275,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
   const [uStatus, setUStatus] = useState<'active' | 'inactive'>('active');
   const [uTeamLeaderId, setUTeamLeaderId] = useState<string>('');
   const [uAssignedProjects, setUAssignedProjects] = useState<string[]>([]);
+  const [showAllProjectsOverride, setShowAllProjectsOverride] = useState(false);
   const [savingUser, setSavingUser] = useState(false);
 
   // Resend Test Mail State
@@ -399,6 +400,48 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
     [mergedUsers]
   );
 
+  // Projeler global değildir: şirket, takım lideri veya mevcut kullanıcı atamasına göre filtrelenir.
+  const { scopedProjectsForModal, projectScopeLabel } = useMemo(() => {
+    if (uRole === 'admin' || showAllProjectsOverride) {
+      return {
+        scopedProjectsForModal: projects,
+        projectScopeLabel: uRole === 'admin' ? 'Admin (Tümü)' : 'Admin İstisnası (Tümü)',
+      };
+    }
+
+    const allowedIds = new Set<string>(uAssignedProjects);
+
+    if (uTeamLeaderId) {
+      const leader = mergedUsers.find((u) => u.id === uTeamLeaderId);
+      const leaderAssigned = leader?.assigned_project_ids ?? [];
+      leaderAssigned.forEach((id) => allowedIds.add(id));
+      const filtered = projects.filter((p) => allowedIds.has(p.id));
+      return {
+        scopedProjectsForModal: filtered,
+        projectScopeLabel: `Lider: ${leader?.full_name || leader?.email || 'Seçili'}`,
+      };
+    }
+
+    const companyKey = uCompany.trim().toLowerCase();
+    if (companyKey) {
+      mergedUsers.forEach((u) => {
+        if ((u.company ?? '').trim().toLowerCase() === companyKey) {
+          (u.assigned_project_ids ?? []).forEach((id) => allowedIds.add(id));
+        }
+      });
+      const filtered = projects.filter((p) => allowedIds.has(p.id));
+      return {
+        scopedProjectsForModal: filtered,
+        projectScopeLabel: `Şirket: ${uCompany.trim()}`,
+      };
+    }
+
+    return {
+      scopedProjectsForModal: projects.filter((p) => allowedIds.has(p.id)),
+      projectScopeLabel: 'Şirket / Lider seçilmedi',
+    };
+  }, [uRole, showAllProjectsOverride, projects, uAssignedProjects, uTeamLeaderId, uCompany, mergedUsers]);
+
   const navGroups: AdminNavGroup[] = useMemo(
     () => [
       {
@@ -483,6 +526,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
     setUStatus('active');
     setUTeamLeaderId('');
     setUAssignedProjects([]);
+    setShowAllProjectsOverride(false);
     setUserModalOpen(true);
   };
 
@@ -502,6 +546,7 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
     setUStatus(u.plan_status);
     setUTeamLeaderId(u.team_leader_id ?? m.team_leader_id ?? '');
     setUAssignedProjects(u.assigned_project_ids ?? m.assigned_project_ids ?? []);
+    setShowAllProjectsOverride(false);
     setUserModalOpen(true);
   };
 
@@ -1937,32 +1982,63 @@ function AdminContent({ currentProfile }: { currentProfile: Profile }) {
                 )}
 
                 <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 space-y-2">
-                  <div className="font-medium">Proje Atamaları ({uAssignedProjects.length} seçili)</div>
-                  <div className="grid max-h-32 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-                    {projects.map((p) => {
-                      const checked = uAssignedProjects.includes(p.id);
-                      return (
-                        <label
-                          key={p.id}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 px-2.5 py-1.5"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) =>
-                              setUAssignedProjects((prev) =>
-                                e.target.checked
-                                  ? [...prev, p.id]
-                                  : prev.filter((id) => id !== p.id)
-                              )
-                            }
-                            className="h-3.5 w-3.5 accent-zinc-900"
-                          />
-                          <span className="truncate">{p.name}</span>
-                        </label>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">
+                        Proje Atamaları ({uAssignedProjects.length} seçili)
+                      </span>
+                      <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+                        {projectScopeLabel}
+                      </span>
+                    </div>
+                    {uRole !== 'admin' && (
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
+                        <input
+                          type="checkbox"
+                          checked={showAllProjectsOverride}
+                          onChange={(e) => setShowAllProjectsOverride(e.target.checked)}
+                          className="h-3 w-3 accent-zinc-900"
+                        />
+                        Tümünü göster (ilk atama)
+                      </label>
+                    )}
                   </div>
+                  <p className="text-[11px] text-zinc-500">
+                    Projeler kullanıcılara ve şirketlere özeldir; burada yalnızca seçili şirket/takım lideri kapsamındaki projeler listelenir.
+                  </p>
+                  {scopedProjectsForModal.length === 0 ? (
+                    <div className="rounded-lg bg-zinc-50 px-3 py-2.5 text-[11px] text-zinc-500 dark:bg-zinc-800/50">
+                      {uCompany.trim() || uTeamLeaderId
+                        ? 'Bu şirket veya takım liderine henüz atanmış proje yok. İlk projeyi bağlamak için sağ üstten "Tümünü göster" seçeneğini kullanabilirsiniz.'
+                        : 'Önce kullanıcı için şirket adı girin veya bir takım lideri seçin.'}
+                    </div>
+                  ) : (
+                    <div className="grid max-h-32 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                      {scopedProjectsForModal.map((p) => {
+                        const checked = uAssignedProjects.includes(p.id);
+                        return (
+                          <label
+                            key={p.id}
+                            className="flex cursor-pointer items-center gap-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 px-2.5 py-1.5"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setUAssignedProjects((prev) =>
+                                  e.target.checked
+                                    ? [...prev, p.id]
+                                    : prev.filter((id) => id !== p.id)
+                                )
+                              }
+                              className="h-3.5 w-3.5 accent-zinc-900"
+                            />
+                            <span className="truncate">{p.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">

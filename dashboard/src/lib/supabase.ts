@@ -116,6 +116,7 @@ export type UserPlan = 'free' | 'individual' | 'team' | 'pro' | 'enterprise';
 
 export interface Profile {
   id: string;
+  user_code?: string | null;
   email: string;
   first_name?: string | null;
   last_name?: string | null;
@@ -129,6 +130,7 @@ export interface Profile {
   team_leader_id?: string | null;
   assigned_project_ids?: string[] | null;
   created_at: string;
+  updated_at?: string;
 }
 
 

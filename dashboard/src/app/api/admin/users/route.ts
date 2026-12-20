@@ -71,13 +71,29 @@ export async function POST(req: Request) {
       );
     }
 
+    const rawRole = body.role;
+    const isAdmin = rawRole === 'admin';
+    const customerRole =
+      !isAdmin && (rawRole === 'muteahhit' || rawRole === 'sef' || rawRole === 'isci')
+        ? rawRole
+        : isAdmin
+        ? null
+        : 'isci';
+
     const profileRow: Record<string, unknown> = {
       id: created.user.id,
       email,
+      first_name: firstName || null,
+      last_name: lastName || null,
       full_name: combinedName || null,
-      role: body.role || 'isci',
+      company: body.company?.trim() || null,
+      position: body.position?.trim() || null,
+      role: isAdmin ? 'admin' : 'user',
+      customer_role: customerRole,
       plan: body.plan || 'free',
       plan_status: body.plan_status || (body.plan === 'free' ? 'inactive' : 'active'),
+      team_leader_id: isAdmin ? null : body.team_leader_id || null,
+      assigned_project_ids: Array.isArray(body.assigned_project_ids) ? body.assigned_project_ids : [],
     };
 
     const { data: profile, error: profErr } = await admin

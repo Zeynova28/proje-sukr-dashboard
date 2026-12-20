@@ -47,10 +47,15 @@ export function ProfileSettingsModal({
       const l = lastName.trim();
       const combined = `${f} ${l}`.trim();
 
-      if (combined && combined !== (profile.full_name ?? '')) {
+      if (
+        combined &&
+        (f !== (profile.first_name ?? '') ||
+          l !== (profile.last_name ?? '') ||
+          combined !== (profile.full_name ?? ''))
+      ) {
         const { data, error } = await supabase
           .from('profiles')
-          .update({ full_name: combined })
+          .update({ first_name: f, last_name: l, full_name: combined })
           .eq('id', profile.id)
           .select()
           .single();
@@ -59,7 +64,7 @@ export function ProfileSettingsModal({
           data: { first_name: f, last_name: l, full_name: combined },
         });
         if (data) {
-          onProfileUpdated?.({ ...(data as Profile), first_name: f, last_name: l });
+          onProfileUpdated?.(data as Profile);
         }
       }
 
@@ -123,6 +128,11 @@ export function ProfileSettingsModal({
                   <div className="font-medium text-zinc-900 dark:text-zinc-100">
                     {profile.role === 'admin' ? 'Yönetici (Admin)' : 'Standart Kullanıcı'}
                   </div>
+                  {profile.user_code && (
+                    <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                      Kullanıcı ID: {profile.user_code}
+                    </div>
+                  )}
                 </div>
                 <Badge variant={profile.role === 'admin' ? 'default' : 'success'}>
                   {profile.plan.toUpperCase()}
