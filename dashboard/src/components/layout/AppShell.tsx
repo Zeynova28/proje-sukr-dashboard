@@ -93,6 +93,7 @@ export function AppShell({
         projectId={projectId}
         onSelectProject={onSelectProject}
         profile={profile}
+        onSignOut={onSignOut}
         headerAction={headerAction}
       />
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6">

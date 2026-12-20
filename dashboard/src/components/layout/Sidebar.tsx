@@ -24,13 +24,7 @@ import {
 import { ProfileSettingsModal } from '@/components/auth/ProfileSettingsModal';
 import { AnimatePresence, motion } from 'motion/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import {
-  Cancel01Icon,
-  Logout01Icon,
-  Moon01Icon,
-  ShieldUserIcon,
-  Sun01Icon,
-} from '@hugeicons/core-free-icons';
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
 import { Button } from '@/components/ui/button';
 import type { Profile, Project } from '@/lib/supabase';
 import type { ErpModuleKey } from '@/lib/erpModules';
@@ -119,7 +113,6 @@ function SidebarContent({
   projectId,
   onSelectProject,
   profile,
-  onSignOut,
   isMobile,
   onClose,
 }: Omit<SidebarProps, 'open'> & { isMobile?: boolean }) {
@@ -158,16 +151,9 @@ function SidebarContent({
     if (isMobile) onClose();
   };
 
-  const roleBadgeLabel =
-    activeProfile?.role === 'admin'
-      ? 'Admin'
-      : activeProfile?.customer_role === 'muteahhit'
-        ? 'Müteahhit'
-        : activeProfile?.customer_role === 'sef'
-          ? 'Şef'
-          : activeProfile?.customer_role === 'isci'
-            ? 'İşçi'
-            : activeProfile?.position || 'Müşteri';
+  const roleBadgeLabel = '';
+  void roleBadgeLabel;
+  void initials;
 
   return (
     <div className="flex h-full bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 select-none">
@@ -248,50 +234,22 @@ function SidebarContent({
           })}
         </nav>
 
-        {/* Alt Araç İkonları */}
-        <div className="mt-2 flex w-full flex-col items-center gap-1.5 border-t border-zinc-200 dark:border-zinc-800 py-2.5">
+        {/* Alt Kısım: Yalnızca Büyük Ayarlar İkonu */}
+        <div className="mt-2 flex w-full flex-col items-center border-t border-zinc-200 dark:border-zinc-800 px-1 py-2.5">
           <button
             type="button"
-            onClick={onToggleDark}
-            title={dark ? 'Açık tema' : 'Koyu tema'}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+            onClick={() => activeProfile && setProfileOpen(true)}
+            title="Ayarlar"
+            aria-label="Ayarlar"
+            className="group flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors cursor-pointer"
           >
-            {dark ? (
-              <HugeiconsIcon icon={Sun01Icon} size={16} className="text-amber-400" />
-            ) : (
-              <HugeiconsIcon icon={Moon01Icon} size={16} />
-            )}
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 group-hover:bg-zinc-200/70 dark:group-hover:bg-zinc-800/70 transition-colors">
+              <Settings className="h-5 w-5" />
+            </span>
+            <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+              Ayarlar
+            </span>
           </button>
-          {activeProfile?.role === 'admin' && (
-            <Link
-              href="/admin"
-              title="Admin Paneli"
-              onClick={() => isMobile && onClose()}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
-            >
-              <HugeiconsIcon icon={ShieldUserIcon} size={16} />
-            </Link>
-          )}
-          {activeProfile && (
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              title="Profil & Ayarlar"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white hover:opacity-90 cursor-pointer"
-            >
-              {initials}
-            </button>
-          )}
-          {onSignOut && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              title="Çıkış Yap"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/15 cursor-pointer"
-            >
-              <HugeiconsIcon icon={Logout01Icon} size={15} />
-            </button>
-          )}
         </div>
       </div>
 
@@ -381,23 +339,6 @@ function SidebarContent({
                 </button>
               );
             })}
-          </div>
-
-          {/* Alt Profil Özeti */}
-          <div className="border-t border-zinc-200 dark:border-zinc-800 p-2.5">
-            <button
-              type="button"
-              onClick={() => activeProfile && setProfileOpen(true)}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
-            >
-              <Settings className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="truncate text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
-                  {activeProfile?.full_name || activeProfile?.email || 'Kullanıcı'}
-                </div>
-                <div className="text-[10px] text-zinc-500">{roleBadgeLabel}</div>
-              </div>
-            </button>
           </div>
         </div>
       )}
