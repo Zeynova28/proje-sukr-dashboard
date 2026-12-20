@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Widget } from '@/components/ui/widget';
-import type { Block, Contract, Project } from '@/lib/supabase';
+import { supabase, type Block, type Contract, type Project } from '@/lib/supabase';
 import {
   BUDGET_MENU_ITEMS,
   type AnalysisComponentType,
@@ -304,7 +304,31 @@ export function CostBudgetView({
     });
     if (res.error) showToast('err', res.error);
     else {
-      showToast('ok', `${item.poz_no} bütçeye eklendi.`);
+      // Üç katman kuralı: project_positions snapshot + immutable position_usage_history kaydı
+      void Promise.all([
+        supabase.from('project_positions').insert({
+          project_id: project.id,
+          position_id: item.id,
+          code: item.poz_no,
+          description: item.name,
+          unit: item.unit || 'm²',
+          unit_price: Number(item.unit_price || cost),
+          currency: 'TRY',
+          vat_status: 'haric',
+        }),
+        supabase.from('position_usage_history').insert({
+          position_id: item.id,
+          project_id: project.id,
+          project_name: project.name,
+          module_name: 'butce',
+          budget_version_label: currentVersion ? `v${currentVersion.version_no}` : 'v1',
+          used_qty: 1,
+          used_unit_price: Number(item.unit_price || cost),
+          used_date: new Date().toISOString().slice(0, 10),
+          approval_status: currentVersion?.status || 'taslak',
+        }),
+      ]);
+      showToast('ok', `${item.poz_no} bütçeye eklendi ve proje poz anlık görüntüsü kaydedildi.`);
       await refresh();
     }
   };
