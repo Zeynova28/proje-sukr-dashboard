@@ -54,7 +54,6 @@ export const NAV_ITEMS: {
   { id: 'overview', label: 'Şantiye Günlüğü' },
   { id: 'agenda', label: 'Ajanda' },
   { id: 'tasks', label: 'Görevler' },
-  { id: 'planner', label: 'Proje Takibi' },
   { id: 'matrix', label: 'İmalat Takibi' },
   { id: 'procurement', label: 'Satın Alma Talepleri' },
   { id: 'contracts', label: 'Sözleşmeler & Taşeron' },

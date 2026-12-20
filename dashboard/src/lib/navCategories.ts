@@ -29,9 +29,8 @@ export const NAV_CATEGORIES: NavCategory[] = [
     id: 'saha',
     label: 'Saha & Planlama',
     dotColor: '#8b5cf6',
-    defaultTab: 'planner',
+    defaultTab: 'matrix',
     tabs: [
-      { id: 'planner', label: 'Proje Takibi' },
       { id: 'matrix', label: 'İmalat Takibi' },
       { id: 'tasks', label: 'Görevler' },
       { id: 'agenda', label: 'Ajanda' },

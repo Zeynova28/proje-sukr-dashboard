@@ -8,7 +8,6 @@ const SLUG_TO_TAB: Record<string, DashboardTab> = {
   panel: 'panel',
   gorevler: 'tasks',
   destek: 'support',
-  'plan-editoru': 'planner',
   matris: 'matrix',
   haftalik: 'weekly',
   sozlesmeler: 'contracts',
