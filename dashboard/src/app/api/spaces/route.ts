@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import { sumSpaceAreas, type SpaceRowInput } from '@/lib/masterCards';
 
 export async function GET(req: Request) {
@@ -47,18 +47,66 @@ export async function POST(req: Request) {
   });
   if (!auth.ok) return auth.response;
 
-  if (!body.project_id || !body.block_id || !body.floor_id || !Array.isArray(body.rows) || body.rows.length === 0) {
+  if (!body.project_id || !Array.isArray(body.rows) || body.rows.length === 0) {
     return NextResponse.json(
-      { ok: false, error: 'Proje, blok, kat ve en az bir mahal satırı zorunludur.' },
+      { ok: false, error: 'Proje ve en az bir mahal satırı zorunludur.' },
       { status: 400 }
     );
   }
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  if (!companyId) {
+    return NextResponse.json({ ok: false, error: 'Aktif firma kaydı bulunamadı.' }, { status: 400 });
+  }
+
+  // Kat veya blok seçilmediyse proje için varsayılan katı bul/oluştur
+  let floorId = body.floor_id;
+  let blockId = body.block_id;
+  if (!floorId) {
+    const { data: existingFloor } = await auth.adminClient
+      .from('floors')
+      .select('id, block_id')
+      .eq('project_id', body.project_id)
+      .eq('is_cancelled', false)
+      .order('sort_order', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (existingFloor) {
+      floorId = existingFloor.id;
+      blockId = blockId || existingFloor.block_id;
+    } else {
+      const { data: existingBlock } = await auth.adminClient
+        .from('blocks')
+        .select('id')
+        .eq('project_id', body.project_id)
+        .limit(1)
+        .maybeSingle();
+      blockId = blockId || existingBlock?.id || crypto.randomUUID();
+
+      const { data: newFloor, error: flErr } = await auth.adminClient
+        .from('floors')
+        .insert({
+          company_id: companyId,
+          project_id: body.project_id,
+          block_id: blockId,
+          code: 'GENEL',
+          name: 'Genel Kat',
+          sort_order: 1,
+        })
+        .select('id, block_id')
+        .single();
+      if (flErr) return NextResponse.json({ ok: false, error: flErr.message }, { status: 400 });
+      floorId = newFloor.id;
+      blockId = newFloor.block_id;
+    }
+  }
+
   const insertRows = body.rows.map((r) => ({
-    company_id: auth.companyId,
+    company_id: companyId,
     project_id: body.project_id,
-    block_id: body.block_id,
-    floor_id: body.floor_id,
+    block_id: blockId || crypto.randomUUID(),
+    floor_id: floorId,
     code: r.code.trim().toUpperCase(),
     name: r.name.trim(),
     space_type: r.space_type?.trim() || 'mahal',
@@ -70,13 +118,13 @@ export async function POST(req: Request) {
 
   const serverTotalArea = sumSpaceAreas(insertRows);
   await recordAuditLog(auth.adminClient, {
-    company_id: auth.companyId,
+    company_id: companyId,
     project_id: body.project_id,
     actor_id: auth.userId,
     actor_email: auth.email,
     actor_role: auth.role,
     entity_type: 'spaces',
-    entity_id: body.floor_id,
+    entity_id: floorId || 'batch',
     action: 'project_party:create',
     outcome: 'allowed',
     after_data: { count: insertRows.length, total_area_m2: serverTotalArea },
@@ -86,4 +134,34 @@ export async function POST(req: Request) {
     { ok: true, items: data ?? [], total_area_m2: serverTotalArea },
     { status: 201 }
   );
+}
+
+export async function PATCH(req: Request) {
+  const body = (await req.json()) as {
+    id?: string;
+    name?: string;
+    code?: string;
+    space_type?: string;
+    area_m2?: number;
+    is_cancelled?: boolean;
+  };
+  const auth = await requireServerAuth(req, {
+    resource: 'project_party',
+    action: body.is_cancelled ? 'cancel' : 'update',
+    entityType: 'spaces',
+    entityId: body.id || 'unknown',
+  });
+  if (!auth.ok) return auth.response;
+  if (!body.id) return NextResponse.json({ ok: false, error: 'Mahal ID zorunludur.' }, { status: 400 });
+
+  const patch: Record<string, unknown> = {};
+  if (body.name !== undefined) patch.name = body.name.trim();
+  if (body.code !== undefined) patch.code = body.code.trim().toUpperCase();
+  if (body.space_type !== undefined) patch.space_type = body.space_type.trim();
+  if (body.area_m2 !== undefined) patch.area_m2 = Math.max(0, Number(body.area_m2));
+  if (body.is_cancelled !== undefined) patch.is_cancelled = Boolean(body.is_cancelled);
+
+  const { data, error } = await auth.adminClient.from('spaces').update(patch).eq('id', body.id).select().single();
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, item: data });
 }

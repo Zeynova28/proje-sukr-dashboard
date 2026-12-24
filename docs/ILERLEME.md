@@ -23,7 +23,7 @@ Tek zinciri eksiksiz, kiracı izoleli ve tutarlı çalıştırmak: Sözleşme > 
 - Tek adım/alt parça, bitince raporla ve `ONAY` bekle (`DÜZELT:` gelirse aynı adımda kal). Canlıya/DB'ye dokunma, sır okuma/yazma, oran gömme.
 
 ## Yapılanlar
-- 2026-12-24: Adım 1–8, **Adım 9A/9B**, **Uyum Sıra 1 (Çift Profil Kural Motoru `030` + Sözleşme UI/API Kural Kalkanı, Bu Neden?, Ne Olur?, `maliyet_arti_kar`)**, **Dinamik Proje Modelleme (`031`)** ve **Görsel Proje Şablonları (`032`)** tamamlandı ve `origin/master`'a gönderildi.
+- 2026-12-24: Adım 1–8, **Adım 9A/9B**, **Uyum Sıra 1 (`030` Çift Profil UI/API)**, **Dinamik Proje Modelleme (`031`)**, **Görsel Proje Şablonları (`032`)** ve **Ara Adım 9.5 (Tek Zincir Çalışma Alanı: Proje › Sözleşme › Poz › Mahal › Metraj › Onay — sahte verisiz, gerçek DB bağlantılı `/zincir` ve `/sozlesme-yonetimi`)** tamamlandı ve `origin/master`'a gönderildi.
 
 ## Sıradaki Adım
-- **Uyum Sıra 2 / Adım 9C: Metraj Masası, Mobil Saha Girişi (<1 dk), Çevrimdışı Çakışma Çözücü & Metraj Motoru Tekilleştirme** (`ONAY` bekleniyor).
+- **Adım 9C (Metraj Masası, Mobil <1 dk Saha Girişi & Çevrimdışı Çakışma Çözücü)** veya **Adım 10 (Yeşil Defter)** — `ONAY` bekleniyor.

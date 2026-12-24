@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   canEditMetrajRow,
   computeMetrajLineQty,
@@ -79,8 +79,9 @@ export async function POST(req: Request) {
     is_deduction: Boolean(body.is_deduction),
   });
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
   const row = {
-    company_id: auth.companyId,
+    company_id: companyId,
     project_id: body.project_id,
     contract_id: body.contract_id,
     contract_position_id: body.contract_position_id,

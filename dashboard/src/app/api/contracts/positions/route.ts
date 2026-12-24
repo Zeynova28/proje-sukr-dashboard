@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   computeContractPositionTotals,
   evaluateSubcontractorVsEmployerQty,
@@ -101,8 +101,9 @@ export async function POST(req: Request) {
     }
   }
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
   const row = {
-    company_id: auth.companyId,
+    company_id: companyId,
     contract_id: body.contract_id,
     project_id: body.project_id,
     poz_no: body.poz_no.trim().toUpperCase(),
@@ -133,4 +134,43 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json({ ok: true, item: data, warning: employerWarning }, { status: 201 });
+}
+
+export async function PATCH(req: Request) {
+  const body = (await req.json()) as {
+    id?: string;
+    poz_no?: string;
+    name?: string;
+    unit?: string;
+    contract_qty?: number;
+    unit_price?: number;
+    is_cancelled?: boolean;
+  };
+  const auth = await requireServerAuth(req, {
+    resource: 'contract',
+    action: body.is_cancelled ? 'cancel' : 'update',
+    entityType: 'contract_positions',
+    entityId: body.id || 'unknown',
+  });
+  if (!auth.ok) return auth.response;
+  if (!body.id) return NextResponse.json({ ok: false, error: 'Poz ID zorunludur.' }, { status: 400 });
+
+  const { data: existing } = await auth.adminClient.from('contract_positions').select('*').eq('id', body.id).maybeSingle();
+  if (!existing) return NextResponse.json({ ok: false, error: 'Poz bulunamadı.' }, { status: 404 });
+
+  const qty = body.contract_qty !== undefined ? roundQty(Number(body.contract_qty)) : Number(existing.contract_qty || 0);
+  const up = body.unit_price !== undefined ? roundQty(Number(body.unit_price)) : Number(existing.unit_price || 0);
+  const patch: Record<string, unknown> = {
+    contract_qty: qty,
+    unit_price: up,
+    total_amount: roundMoney(qty * up),
+  };
+  if (body.poz_no !== undefined) patch.poz_no = body.poz_no.trim().toUpperCase();
+  if (body.name !== undefined) patch.name = body.name.trim();
+  if (body.unit !== undefined) patch.unit = body.unit.trim();
+  if (body.is_cancelled !== undefined) patch.is_cancelled = Boolean(body.is_cancelled);
+
+  const { data, error } = await auth.adminClient.from('contract_positions').update(patch).eq('id', body.id).select().single();
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, item: data });
 }

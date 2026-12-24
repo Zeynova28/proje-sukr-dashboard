@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PlanGuard } from '@/components/auth/PlanGuard';
 import { AppShell } from '@/components/layout/AppShell';
-import { ContractManagementHub } from '@/components/contracts/ContractManagementHub';
+import { UnifiedChainWorkspace } from '@/components/chain/UnifiedChainWorkspace';
 import { supabase, type Project } from '@/lib/supabase';
 
 export default function ContractManagementPage() {
@@ -37,12 +37,12 @@ export default function ContractManagementPage() {
           onDeleteProject={() => {}}
           activeTab="contracts"
           onSelectTab={() => router.push('/panel')}
-          title="Sözleşme Yönetimi"
-          subtitle="Sözleşme sihirbazı, ek protokoller, teminat/sigorta vadeleri ve sürüm karşılaştırma"
+          title="Sözleşme ve Metraj Zinciri"
+          subtitle="Proje › Sözleşme › Sözleşme Pozu › Mahal › Metraj › Onay (gerçek veritabanı)"
           profile={profile}
           onSignOut={handleSignOut}
         >
-          <ContractManagementHub projectId={projectId} />
+          <UnifiedChainWorkspace initialProjectId={projectId} />
         </AppShell>
       )}
     </PlanGuard>
