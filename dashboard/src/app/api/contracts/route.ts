@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
+import {
+  DEFAULT_KAMU_PROFILE_V1_DRAFT,
+  DEFAULT_OZEL_PROFILE_V1,
+  runRuleShield,
+} from '@/lib/ruleProfileEngine';
 import {
   checkOptimisticVersion,
   isContractDirectlyEditable,
@@ -52,9 +57,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: first.error, fieldErrors }, { status: 400 });
   }
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  const profile = body.sector_type === 'kamu' ? DEFAULT_KAMU_PROFILE_V1_DRAFT : DEFAULT_OZEL_PROFILE_V1;
+  const shield = runRuleShield({
+    profile,
+    contractStatus: 'taslak',
+    contractType: (body.contract_type || 'birim_fiyat') as 'birim_fiyat' | 'goturu_bedel' | 'maliyet_arti_kar' | 'karma',
+    currency: (body.currency || 'TRY') as 'TRY' | 'USD' | 'EUR',
+    fxExemptionReason: body.fx_exemption_reason,
+    initialAmount: Number(body.initial_amount || 0),
+    proposedCurrentAmount: Number(body.initial_amount || 0),
+    costPlusFeeRate: body.cost_plus_fee_rate ?? null,
+    delayPenaltyDailyRate: body.delay_penalty_daily_rate ?? null,
+    workIncreaseLimitPct: body.work_increase_limit ?? null,
+  });
+  if (!shield.canApprove) {
+    return NextResponse.json(
+      { ok: false, error: shield.blockers[0]?.message || 'Kural Kalkanı engeli.', blockers: shield.blockers, warnings: shield.warnings },
+      { status: 400 }
+    );
+  }
+
   const yigs = resolveYigsRuleVersion(body.sector_type || 'ozel', body.tender_announcement_date);
   const row = {
-    company_id: auth.companyId,
+    company_id: companyId,
     project_id: body.project_id,
     party_id: body.party_id,
     contract_no: body.contract_no!.trim(),
@@ -62,6 +88,8 @@ export async function POST(req: Request) {
     contract_direction: body.contract_direction || 'gider',
     sector_type: body.sector_type || 'ozel',
     contract_type: body.contract_type || 'birim_fiyat',
+    cost_plus_fee_rate: body.cost_plus_fee_rate ?? null,
+    rule_profile_snapshot: profile,
     subcontracted_from_contract_id: body.subcontracted_from_contract_id || null,
     tender_announcement_date: body.tender_announcement_date || null,
     yigs_rule_version: yigs || 'rg_32971_2025_09',

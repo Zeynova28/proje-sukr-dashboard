@@ -40,6 +40,13 @@ import {
   type CurrencyCode,
 } from '@/lib/contractsEngine';
 import { fmtCurrencyTR } from '@/lib/sozlesmePozCalc';
+import {
+  canChangeContractProfile,
+  DEFAULT_KAMU_PROFILE_V1_DRAFT,
+  DEFAULT_OZEL_PROFILE_V1,
+  runRuleShield,
+  simulateWhatIf,
+} from '@/lib/ruleProfileEngine';
 import { ContractPositionsHub } from './ContractPositionsHub';
 
 const DRAFT_KEY = 'raumops_contract_wizard_draft_v1';
@@ -169,6 +176,52 @@ export function ContractManagementHub({ projectId }: ContractManagementHubProps)
     [liveState, form.duration_days]
   );
 
+  const [whatIfDelta, setWhatIfDelta] = useState<number>(100000);
+  const [whatIfFeePct, setWhatIfFeePct] = useState<number>(12);
+
+  const activeProfile = form.sector_type === 'kamu' ? DEFAULT_KAMU_PROFILE_V1_DRAFT : DEFAULT_OZEL_PROFILE_V1;
+  const profileLocked = !canChangeContractProfile(form.status || 'taslak');
+
+  const ruleShield = useMemo(
+    () =>
+      runRuleShield({
+        profile: activeProfile,
+        contractStatus: form.status || 'taslak',
+        contractType: (form.contract_type || 'birim_fiyat') as 'birim_fiyat' | 'goturu_bedel' | 'maliyet_arti_kar' | 'karma',
+        currency: (form.currency || 'TRY') as 'TRY' | 'USD' | 'EUR',
+        fxExemptionReason: form.fx_exemption_reason,
+        initialAmount: liveState.initialAmount,
+        proposedCurrentAmount: liveState.currentAmount,
+        costPlusFeeRate: form.cost_plus_fee_rate ?? null,
+        paymentTermDays: null,
+        delayPenaltyDailyRate: form.delay_penalty_daily_rate ?? null,
+        workIncreaseLimitPct: form.work_increase_limit ?? null,
+      }),
+    [activeProfile, form, liveState]
+  );
+
+  const whatIfResult = useMemo(
+    () =>
+      simulateWhatIf({
+        baseShieldInput: {
+          profile: activeProfile,
+          contractStatus: form.status || 'taslak',
+          contractType: (form.contract_type || 'birim_fiyat') as 'birim_fiyat' | 'goturu_bedel' | 'maliyet_arti_kar' | 'karma',
+          currency: (form.currency || 'TRY') as 'TRY' | 'USD' | 'EUR',
+          fxExemptionReason: form.fx_exemption_reason,
+          initialAmount: liveState.initialAmount,
+          proposedCurrentAmount: liveState.currentAmount,
+          costPlusFeeRate: form.cost_plus_fee_rate ?? 0.1,
+          delayPenaltyDailyRate: form.delay_penalty_daily_rate ?? null,
+          workIncreaseLimitPct: form.work_increase_limit ?? null,
+        },
+        directCostAmount: liveState.initialAmount || 500000,
+        hypotheticalDeltaAmount: whatIfDelta,
+        hypotheticalFeeRate: whatIfFeePct / 100,
+      }),
+    [activeProfile, form, liveState, whatIfDelta, whatIfFeePct]
+  );
+
   const expiryAlerts = useMemo(() => collectContractExpiryAlerts(guards), [guards]);
 
   return (
@@ -293,6 +346,59 @@ export function ContractManagementHub({ projectId }: ContractManagementHubProps)
             </div>
           </Card>
 
+          {/* Çift Profil Kural Kalkanı + "Ne Olur Denemesi" + "Bu Neden?" */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Card className="p-4 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="font-bold flex items-center gap-1.5">
+                  <ShieldAlert className="h-4 w-4 text-amber-500" /> Kural Kalkanı ({activeProfile.versionLabel})
+                </div>
+                <Badge variant={ruleShield.canApprove ? 'secondary' : 'outline'}>
+                  {ruleShield.canApprove ? 'Onaya Uygun' : `${ruleShield.blockers.length} Engel`}
+                </Badge>
+              </div>
+              <div className="text-[11px] text-zinc-500">{activeProfile.legalBasisSummary}</div>
+              {ruleShield.blockers.map((b) => (
+                <div key={b.code} className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-rose-400">
+                  <strong>ENGEL:</strong> {b.message}
+                </div>
+              ))}
+              {ruleShield.warnings.map((w) => (
+                <div key={w.code} className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-300">
+                  <strong>UYARI ({w.legalRef || 'Kural'}):</strong> {w.message}
+                </div>
+              ))}
+            </Card>
+
+            <Card className="p-4 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2.5 text-xs">
+              <div className="font-bold flex items-center justify-between">
+                <span>Ne Olur Denemesi & &quot;Bu Neden?&quot; İzi</span>
+                <Badge variant="outline">Kayıt Değişmez</Badge>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span className="text-[11px] text-zinc-500">Varsayımsal Fark (TL)</span>
+                  <input type="number" value={whatIfDelta} onChange={(e) => setWhatIfDelta(Number(e.target.value))} className="w-full rounded border border-zinc-200 dark:border-zinc-700 bg-transparent px-2 py-1 font-mono" />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] text-zinc-500">Maliyet+Kâr Oranı (%)</span>
+                  <input type="number" value={whatIfFeePct} onChange={(e) => setWhatIfFeePct(Number(e.target.value))} className="w-full rounded border border-zinc-200 dark:border-zinc-700 bg-transparent px-2 py-1 font-mono" />
+                </label>
+              </div>
+              <div className="rounded-lg bg-zinc-100 dark:bg-zinc-950 p-2.5 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-zinc-500">Simüle Edilen Bedel:</span>
+                  <strong className="font-mono text-emerald-500">{fmtCurrencyTR(whatIfResult.simulatedTotal, form.currency || 'TRY')} ({whatIfResult.deltaPct >= 0 ? '+' : ''}%{whatIfResult.deltaPct})</strong>
+                </div>
+                {whatIfResult.explanations[0] && (
+                  <div className="text-[11px] text-zinc-400 border-t border-zinc-200 dark:border-zinc-800 pt-1.5 mt-1">
+                    <strong>Bu neden?</strong> Dayanak: {whatIfResult.explanations[0].basis} • Sürüm: <code>{whatIfResult.explanations[0].ruleProfileVersion}</code> • Matrah: {fmtCurrencyTR(whatIfResult.explanations[0].matrah, form.currency || 'TRY')} • Formül: <code>{whatIfResult.explanations[0].formula}</code>
+                  </div>
+                )}
+              </div>
+            </Card>
+          </div>
+
           {/* Bağlantı Noktaları: Adım 7 (Poz Kütüphanesi) & Adım 8 (Sözleşme Pozları) */}
           <div className="grid gap-3 sm:grid-cols-2">
             <Card className="p-4 border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-900/40 flex items-center justify-between">
@@ -356,19 +462,27 @@ export function ContractManagementHub({ projectId }: ContractManagementHubProps)
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-zinc-500 mb-1">Sektör & Fiyat Türü</label>
+                <label className="block text-[11px] text-zinc-500 mb-1">Kural Profili & Sözleşme Tipi</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <select disabled={locked} value={form.sector_type} onChange={(e) => updateForm({ sector_type: e.target.value as ContractSector })} className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5">
-                    <option value="ozel">Özel Sektör</option>
-                    <option value="kamu">Kamu (YİGŞ)</option>
+                  <select disabled={locked || profileLocked} value={form.sector_type} onChange={(e) => updateForm({ sector_type: e.target.value as ContractSector })} className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5">
+                    <option value="ozel">ÖZEL (OZEL-v1.0 — Hazır)</option>
+                    <option value="kamu">KAMU (DOĞRULANMADI — Taslak)</option>
                   </select>
                   <select disabled={locked} value={form.contract_type} onChange={(e) => updateForm({ contract_type: e.target.value as ContractPriceType })} className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-1.5">
                     <option value="birim_fiyat">Birim Fiyat</option>
                     <option value="goturu_bedel">Götürü Bedel</option>
+                    <option value="maliyet_arti_kar">Maliyet + Kâr</option>
                     <option value="karma">Karma</option>
                   </select>
                 </div>
               </div>
+
+              {form.contract_type === 'maliyet_arti_kar' && (
+                <div className="sm:col-span-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-1">
+                  <label className="block text-[11px] font-semibold">Maliyet + Kâr Hizmet Oranı (0 – 1 arası, örn. 0.12 = %12) *</label>
+                  <input type="number" step="0.01" min={0} max={1} disabled={locked} value={form.cost_plus_fee_rate ?? ''} onChange={(e) => updateForm({ cost_plus_fee_rate: e.target.value === '' ? null : Number(e.target.value) })} className="w-48 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-1 font-mono" />
+                </div>
+              )}
 
               {/* Koşullu Alan: Kamu seçilince YİGŞ ihale ilan tarihi */}
               {form.sector_type === 'kamu' && (
