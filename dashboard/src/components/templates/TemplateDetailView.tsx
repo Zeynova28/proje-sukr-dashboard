@@ -34,18 +34,18 @@ export function TemplateDetailView({ template }: { template: RichProjectTemplate
   return (
     <div className="space-y-5">
       {/* Üst Mimari Hero */}
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
-        <div className="relative h-64 w-full overflow-hidden bg-gradient-to-br from-blue-900/40 via-zinc-900 to-zinc-950">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950">
+        <div className="relative min-h-[260px] w-full flex flex-col justify-end p-6">
           {!imgFailed && (
             <img
               src={template.coverImage}
               alt={template.coverAlt || template.name}
               onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover opacity-70"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/60 to-transparent" />
-          <div className="absolute bottom-5 left-6 right-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/70 to-zinc-950/20" />
+          <div className="relative z-10 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{template.categoryName}</Badge>
@@ -53,9 +53,9 @@ export function TemplateDetailView({ template }: { template: RichProjectTemplate
                 <Badge variant="outline">{template.usageCount} Kullanım</Badge>
               </div>
               <h1 className="text-2xl font-bold text-white">{template.name}</h1>
-              <p className="max-w-2xl text-xs text-zinc-300">{template.description}</p>
+              <p className="max-w-2xl text-xs text-zinc-200">{template.description}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <Button variant="outline" size="sm" onClick={() => router.push('/sablonlar')}>← Kütüphane</Button>
               <Button size="sm" onClick={() => setWizardOpen(true)}>Şablonu Kullan</Button>
             </div>

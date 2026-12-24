@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   cloneStructureSubtree,
   detectStructureCycle,
@@ -63,7 +63,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'project_id zorunludur.' }, { status: 400 });
   }
 
-  const companyId = auth.companyId || '00000000-0000-0000-0000-000000000000';
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  if (!companyId) {
+    return NextResponse.json({ ok: false, error: 'Aktif firma kaydı bulunamadı.' }, { status: 400 });
+  }
 
   if (body.mode === 'generate_block' && body.block) {
     const generated = generateBlockStructure({

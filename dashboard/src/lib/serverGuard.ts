@@ -47,6 +47,23 @@ export function getServiceSupabase(): SupabaseClient | null {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function resolveSafeCompanyId(
+  admin: SupabaseClient,
+  companyId: string | null | undefined
+): Promise<string | null> {
+  if (companyId && UUID_RE.test(companyId)) return companyId;
+  const { data: first } = await admin.from('companies').select('id').order('created_at', { ascending: true }).limit(1).maybeSingle();
+  if (first?.id) return String(first.id);
+  const { data: created } = await admin
+    .from('companies')
+    .insert({ code: 'RAUMOPS', name: 'RaumOps Ana Firma' })
+    .select('id')
+    .maybeSingle();
+  return created?.id ? String(created.id) : null;
+}
+
 export async function recordAuditLog(
   client: SupabaseClient,
   entry: {

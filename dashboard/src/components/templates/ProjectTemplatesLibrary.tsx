@@ -97,8 +97,8 @@ export function ProjectTemplatesLibrary() {
   return (
     <div className="space-y-6">
       {/* Üst Tanıtım (Hero) Alanı */}
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="p-6 lg:col-span-7 lg:p-8 flex flex-col justify-center space-y-3">
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="outline">10 İnşaat Kategorisi</Badge>
@@ -106,8 +106,8 @@ export function ProjectTemplatesLibrary() {
               <Badge variant="outline">Düzenlenebilir Yapı</Badge>
               <Badge variant="outline">Otomatik Modelleme</Badge>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white lg:text-3xl">PROJE ŞABLONLARI</h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white lg:text-3xl">PROJE ŞABLONLARI</h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
               Her inşaat projesi için hazır yapı modelleri oluşturun, kendi projenize göre düzenleyin ve imalat takip sisteminizi dakikalar içerisinde hazırlayın.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
@@ -115,10 +115,10 @@ export function ProjectTemplatesLibrary() {
               <Button size="sm" variant="outline" onClick={() => router.push('/modelleme')}>Yapı Ağacı Editörüne Git</Button>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 p-3 lg:col-span-5 bg-zinc-900/40">
+          <div className="grid grid-cols-2 gap-2 p-3 lg:col-span-5 bg-zinc-100 dark:bg-zinc-900/40">
             {['/images/templates/konut.png', '/images/templates/villa.png', '/images/templates/ticari.png', '/images/templates/hastane.png'].map((src, i) => (
-              <div key={src} className="h-28 overflow-hidden rounded-xl bg-zinc-900">
-                <img src={src} alt={`Mimari proje örneği ${i + 1}`} className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
+              <div key={src} className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-zinc-200 dark:bg-zinc-900">
+                <img src={src} alt={`Mimari proje örneği ${i + 1}`} className="block h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
               </div>
             ))}
           </div>
@@ -173,29 +173,29 @@ export function ProjectTemplatesLibrary() {
       {loading && <div className="text-xs text-zinc-500">Şablonlar yükleniyor…</div>}
 
       {/* 3 Kolonlu Büyük Görsel Şablon Kartları */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 items-stretch">
         {templates.map((tpl) => (
           <div
             key={tpl.slug}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-sm transition-colors hover:border-zinc-700"
+            className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-sm transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
           >
             {/* Büyük Mimari Kapak Fotoğrafı */}
-            <div className="relative h-52 w-full overflow-hidden bg-gradient-to-br from-zinc-800 to-zinc-950">
+            <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-gradient-to-br from-zinc-200 to-zinc-300 dark:from-zinc-800 dark:to-zinc-950">
               {!failedImgs[tpl.slug] ? (
                 <img
                   src={tpl.coverImage}
                   alt={tpl.coverAlt || tpl.name}
                   loading="lazy"
                   onError={() => setFailedImgs((p) => ({ ...p, [tpl.slug]: true }))}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="block h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
                   {tpl.categoryName}
                 </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-transparent to-transparent" />
-              <div className="absolute left-3 top-3 flex items-center gap-1.5">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+              <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5">
                 <span className="rounded-full bg-zinc-950/80 px-2.5 py-1 text-[11px] font-medium text-zinc-100 backdrop-blur">
                   {tpl.categoryName}
                 </span>
@@ -207,21 +207,21 @@ export function ProjectTemplatesLibrary() {
                 type="button"
                 aria-label="Favorilere ekle"
                 onClick={() => handleToggleFavorite(tpl.slug)}
-                className={`absolute right-3 top-3 rounded-full bg-zinc-950/75 px-2.5 py-1 text-xs backdrop-blur ${tpl.isFavorite ? 'text-amber-400' : 'text-zinc-300 hover:text-white'}`}
+                className={`absolute right-3 top-3 z-10 rounded-full bg-zinc-950/75 px-2.5 py-1 text-xs backdrop-blur ${tpl.isFavorite ? 'text-amber-400' : 'text-zinc-300 hover:text-white'}`}
               >
                 {tpl.isFavorite ? '★' : '☆'}
               </button>
             </div>
 
             {/* Kart İçeriği */}
-            <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+            <div className="relative z-10 flex flex-1 flex-col justify-between bg-white dark:bg-zinc-950 p-5 space-y-4">
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-semibold text-white">{tpl.name}</h2>
-                  <span className="text-[11px] text-zinc-500">v{tpl.templateVersion}</span>
+                  <h2 className="text-base font-semibold text-zinc-900 dark:text-white">{tpl.name}</h2>
+                  <span className="shrink-0 text-[11px] text-zinc-500">v{tpl.templateVersion}</span>
                 </div>
-                <p className="text-xs text-zinc-400 line-clamp-2">{tpl.description}</p>
-                <div className="rounded-lg bg-zinc-900/80 px-3 py-2 text-[11px] text-zinc-300 font-mono">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2">{tpl.description}</p>
+                <div className="rounded-lg bg-zinc-100 dark:bg-zinc-900/80 px-3 py-2 text-[11px] text-zinc-700 dark:text-zinc-300 font-mono">
                   {tpl.structureSummary}
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -231,7 +231,7 @@ export function ProjectTemplatesLibrary() {
                 </div>
               </div>
 
-              <div className="flex gap-2 pt-2 border-t border-zinc-800/80">
+              <div className="flex gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800/80">
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => router.push(`/sablonlar/${tpl.slug}`)}>
                   Şablonu İncele
                 </Button>

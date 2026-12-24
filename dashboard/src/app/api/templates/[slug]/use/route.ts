@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   buildProjectFromTemplateWizard,
   SYSTEM_PROJECT_TEMPLATES,
@@ -25,7 +25,10 @@ export async function POST(
     return NextResponse.json({ ok: false, error: 'Proje adı ve proje kodu zorunludur.' }, { status: 400 });
   }
 
-  const companyId = auth.companyId || '00000000-0000-0000-0000-000000000000';
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  if (!companyId) {
+    return NextResponse.json({ ok: false, error: 'Aktif firma kaydı bulunamadı.' }, { status: 400 });
+  }
 
   // Idempotency kontrolü (tekrarlı isteklerde aynı projeyi döndür)
   if (body.idempotencyKey?.trim()) {

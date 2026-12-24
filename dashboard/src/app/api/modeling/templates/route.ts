@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   createCustomNodeType,
   DEFAULT_PROJECT_TEMPLATES,
@@ -20,17 +20,21 @@ export async function GET(req: Request) {
   });
   if (!auth.ok) return auth.response;
 
-  const { data: customTypes } = await auth.adminClient
-    .from('structure_node_types')
-    .select('*')
-    .eq('company_id', auth.companyId)
-    .order('sort_order', { ascending: true });
+  const { data: customTypes } = auth.companyId
+    ? await auth.adminClient
+        .from('structure_node_types')
+        .select('*')
+        .eq('company_id', auth.companyId)
+        .order('sort_order', { ascending: true })
+    : { data: [] };
 
-  const { data: customTemplates } = await auth.adminClient
-    .from('structure_templates')
-    .select('*')
-    .eq('company_id', auth.companyId)
-    .order('created_at', { ascending: false });
+  const { data: customTemplates } = auth.companyId
+    ? await auth.adminClient
+        .from('structure_templates')
+        .select('*')
+        .eq('company_id', auth.companyId)
+        .order('created_at', { ascending: false })
+    : { data: [] };
 
   return NextResponse.json({
     ok: true,
@@ -62,6 +66,11 @@ export async function POST(req: Request) {
   });
   if (!auth.ok) return auth.response;
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  if (!companyId) {
+    return NextResponse.json({ ok: false, error: 'Aktif firma kaydı bulunamadı.' }, { status: 400 });
+  }
+
   if (body.kind === 'structure_template') {
     if (!body.code?.trim() || !body.name?.trim()) {
       return NextResponse.json({ ok: false, error: 'Şablon kodu ve adı zorunludur.' }, { status: 400 });
@@ -69,7 +78,7 @@ export async function POST(req: Request) {
     const { data, error } = await auth.adminClient
       .from('structure_templates')
       .insert({
-        company_id: auth.companyId,
+        company_id: companyId,
         template_kind: body.template_kind || 'mahal',
         code: body.code.trim().toUpperCase(),
         name: body.name.trim(),

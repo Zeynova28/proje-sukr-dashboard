@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { recordAuditLog, requireServerAuth } from '@/lib/serverGuard';
+import { recordAuditLog, requireServerAuth, resolveSafeCompanyId } from '@/lib/serverGuard';
 import {
   DEFAULT_WORK_CATALOG_ITEMS,
   DEFAULT_WORK_CATEGORIES,
@@ -20,13 +20,16 @@ export async function GET(req: Request) {
   if (!auth.ok) return auth.response;
 
   const [{ data: customCats }, { data: customItems }, pkgRes] = await Promise.all([
-    auth.adminClient.from('work_categories').select('*').eq('company_id', auth.companyId),
-    auth.adminClient.from('work_catalog_items').select('*').eq('company_id', auth.companyId),
+    auth.companyId
+      ? auth.adminClient.from('work_categories').select('*').eq('company_id', auth.companyId)
+      : Promise.resolve({ data: [] }),
+    auth.companyId
+      ? auth.adminClient.from('work_catalog_items').select('*').eq('company_id', auth.companyId)
+      : Promise.resolve({ data: [] }),
     projectId
       ? auth.adminClient
           .from('work_packages')
           .select('*')
-          .eq('company_id', auth.companyId)
           .eq('project_id', projectId)
           .order('created_at', { ascending: true })
       : Promise.resolve({ data: [] }),
@@ -72,11 +75,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'Kod ve ad zorunludur.' }, { status: 400 });
   }
 
+  const companyId = await resolveSafeCompanyId(auth.adminClient, auth.companyId);
+  if (!companyId) {
+    return NextResponse.json({ ok: false, error: 'Aktif firma kaydı bulunamadı.' }, { status: 400 });
+  }
+
   if (body.kind === 'category') {
     const { data, error } = await auth.adminClient
       .from('work_categories')
       .insert({
-        company_id: auth.companyId,
+        company_id: companyId,
         code: body.code.trim().toLowerCase(),
         name: body.name.trim(),
       })
@@ -90,7 +98,7 @@ export async function POST(req: Request) {
     const { data, error } = await auth.adminClient
       .from('work_catalog_items')
       .insert({
-        company_id: auth.companyId,
+        company_id: companyId,
         category_code: body.category_code || 'betonarme',
         code: body.code.trim().toUpperCase(),
         name: body.name.trim(),
@@ -113,7 +121,7 @@ export async function POST(req: Request) {
   const { data, error } = await auth.adminClient
     .from('work_packages')
     .insert({
-      company_id: auth.companyId,
+      company_id: companyId,
       project_id: body.project_id,
       work_item_id: body.work_item_id || null,
       category_code: body.category_code || 'betonarme',
