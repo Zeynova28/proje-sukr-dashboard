@@ -758,11 +758,7 @@ function DashboardContent({
             </div>
           )}
 
-          {activeTab === 'modeling' && (
-        <DynamicProjectModelingHub projectId={projectId} />
-      )}
-
-      {activeTab === 'matrix' && (
+          {activeTab === 'matrix' && (
             <Button variant="default" size="sm" onClick={() => setAddItemModalOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               İmalat Kalemi Ekle
