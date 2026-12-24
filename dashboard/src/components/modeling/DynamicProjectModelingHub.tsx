@@ -542,34 +542,34 @@ export function DynamicProjectModelingHub({ projectId }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Üst KPI Özeti */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Widget><div className="p-3"><div className="text-[11px] text-zinc-500">Yapı Öğesi</div><div className="text-xl font-semibold">{nodes.length}</div></div></Widget>
-        <Widget><div className="p-3"><div className="text-[11px] text-zinc-500">İş Paketi</div><div className="text-xl font-semibold">{packages.length}</div></div></Widget>
-        <Widget><div className="p-3"><div className="text-[11px] text-zinc-500">İmalat-Konum Eşleşmesi</div><div className="text-xl font-semibold">{locations.length}</div></div></Widget>
-        <Widget><div className="p-3"><div className="text-[11px] text-zinc-500">Onaylı Genel İlerleme</div><div className="text-xl font-semibold text-emerald-500">%{weighted.overallApprovedPct}</div></div></Widget>
-        <Widget><div className="p-3"><div className="text-[11px] text-zinc-500">Kontrol Bekleyen</div><div className="text-xl font-semibold text-amber-500">{entries.filter((e) => e.status === 'kontrol_bekliyor').length}</div></div></Widget>
-      </div>
-
-      {/* Sekme Çubuğu */}
-      <div className="flex flex-wrap gap-1.5 border-b border-zinc-200 dark:border-zinc-800 pb-2">
-        {([
-          ['templates', '1. Proje Şablonları (14+1)'],
-          ['tree', '2. Dinamik Yapı Ağacı & Blok Üreteci'],
-          ['catalog', '3. İmalat Kataloğu (30 Kat.)'],
-          ['mapping', '4. İmalat-Konum Eşleştirme'],
-          ['map', '5. İmalat Takip Haritası (5 Görünüm)'],
-          ['field', '6. Saha Girişi & Onay'],
-        ] as Array<[HubTab, string]>).map(([id, label]) => (
-          <Button
-            key={id}
-            size="sm"
-            variant={activeTab === id ? 'default' : 'outline'}
-            onClick={() => setActiveTab(id)}
-          >
-            {label}
-          </Button>
-        ))}
+      {/* Tek Katmanlı Temiz Sekme Çubuğu */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            ['templates', 'Proje Şablonları'],
+            ['tree', 'Yapı Ağacı & Blok'],
+            ['catalog', 'İmalat Kataloğu'],
+            ['mapping', 'Eşleştirme'],
+            ['map', 'Takip Haritası'],
+            ['field', 'Saha & Onay'],
+          ] as Array<[HubTab, string]>).map(([id, label]) => (
+            <Button
+              key={id}
+              size="sm"
+              variant={activeTab === id ? 'default' : 'outline'}
+              onClick={() => setActiveTab(id)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+          <span>Yapı: <strong className="text-zinc-900 dark:text-zinc-100">{nodes.length}</strong></span>
+          <span>•</span>
+          <span>Paket: <strong className="text-zinc-900 dark:text-zinc-100">{packages.length}</strong></span>
+          <span>•</span>
+          <span>İlerleme: <strong className="text-emerald-500">%{weighted.overallApprovedPct}</strong></span>
+        </div>
       </div>
 
       {message && (
@@ -581,7 +581,7 @@ export function DynamicProjectModelingHub({ projectId }: Props) {
       {loading && <div className="text-xs text-zinc-500">Veriler senkronize ediliyor…</div>}
 
       {/* SEKME 1: 10 Kategorili Görsel Proje Şablonları Kütüphanesi */}
-      {activeTab === 'templates' && <ProjectTemplatesLibrary />}
+      {activeTab === 'templates' && <ProjectTemplatesLibrary compact />}
 
       {/* SEKME 2: Dinamik Yapı Ağacı & Bağımsız Blok/Kat Üreteci */}
       {activeTab === 'tree' && (
