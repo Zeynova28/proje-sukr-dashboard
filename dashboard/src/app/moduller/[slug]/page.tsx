@@ -6,6 +6,9 @@ import { Widget } from '@/components/ui/widget';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 
+// Modül görünümü üst seviyede URL slug'ına bağlı olarak ayrıldığı için engellemeli rotaya izin verilir.
+export const instant = false;
+
 export function generateStaticParams() {
   return ERP_MODULES.map((m) => ({ slug: m.key }));
 }
