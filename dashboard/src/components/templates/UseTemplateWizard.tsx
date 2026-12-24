@@ -137,11 +137,22 @@ export function UseTemplateWizard({ template, open, onClose, onCreated }: Props)
   };
 
   return (
-    <Modal open={open} onClose={onClose} panelClassName="max-w-2xl w-full p-5">
+    <Modal
+      open={open}
+      onClose={onClose}
+      panelClassName="max-w-2xl w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
+    >
       <div className="space-y-4 text-xs">
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-          <h3 className="text-sm font-semibold text-white">Şablonu Kullan — {template.name} (Adım {step}/7)</h3>
-          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-white text-base">×</button>
+        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Şablonu Kullan — {template.name} (Adım {step}/7)</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kapat"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white text-base"
+          >
+            ×
+          </button>
         </div>
         {/* Adım Göstergesi */}
         <div className="flex flex-wrap gap-1">

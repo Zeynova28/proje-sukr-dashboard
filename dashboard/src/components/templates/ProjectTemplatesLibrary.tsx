@@ -257,11 +257,22 @@ export function ProjectTemplatesLibrary({ compact = false }: { compact?: boolean
       )}
 
       {/* Yeni Özel Şablon Oluşturma Modalı */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} panelClassName="max-w-lg w-full p-5">
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        panelClassName="max-w-lg w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 p-6 shadow-2xl"
+      >
         <div className="space-y-3 text-xs">
-          <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
-            <h3 className="text-sm font-semibold text-white">Yeni Şirket Proje Şablonu Oluştur</h3>
-            <button type="button" onClick={() => setCreateOpen(false)} className="text-zinc-400 hover:text-white text-base">×</button>
+          <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Yeni Şirket Proje Şablonu Oluştur</h3>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              aria-label="Kapat"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white text-base"
+            >
+              ×
+            </button>
           </div>
           <label className="block space-y-1">
             <span>Şablon Adı *</span>
