@@ -14,6 +14,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Compass,
+  FileCheck2,
   FileText,
   Home,
   Settings,
@@ -29,6 +30,13 @@ import { Button } from '@/components/ui/button';
 import type { Profile, Project } from '@/lib/supabase';
 import type { ErpModuleKey } from '@/lib/erpModules';
 import { findCategoryForTab, NAV_CATEGORIES } from '@/lib/navCategories';
+import {
+  findV2GroupForTab,
+  getVisibleNavTreeForRole,
+  isNavTreeV2Enabled,
+  NAV_TREE_V2_CHANGED_EVENT,
+  type NavGroupId,
+} from '@/lib/navTreeV2';
 
 export type DashboardTab =
   | 'overview'
@@ -73,6 +81,12 @@ const CATEGORY_ICONS: Record<string, typeof Home> = {
   tedarik: ShoppingCart,
   ekip: Users,
   rapor: BarChart3,
+  kontrol_kulesi: Home,
+  sozlesme_kesif: FileText,
+  saha_teknik_ofis: Compass,
+  hakedis_yonetimi: FileCheck2,
+  tedarik_puantaj: ShoppingCart,
+  finans_raporlama: Wallet,
 };
 
 const CATEGORY_SHORT_LABELS: Record<string, string> = {
@@ -121,17 +135,32 @@ function SidebarContent({
   const [profileOpen, setProfileOpen] = useState(false);
   const [localProfile, setLocalProfile] = useState<Profile | null | undefined>(profile);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
+  const [navV2, setNavV2] = useState<boolean>(true);
+  const [selectedV2GroupId, setSelectedV2GroupId] = useState<NavGroupId | null>(null);
   const activeProfile = localProfile ?? profile;
   const activeCategory = findCategoryForTab(activeTab);
+  const visibleV2Groups = getVisibleNavTreeForRole(activeProfile?.role);
+  const activeV2Group =
+    visibleV2Groups.find((g) => g.id === selectedV2GroupId) ??
+    findV2GroupForTab(activeTab, visibleV2Groups);
 
   useEffect(() => {
+    setNavV2(isNavTreeV2Enabled());
     setSiteConfig(loadSiteConfig());
     const onUpdate = (e: Event) => {
       const custom = e as CustomEvent<SiteConfig>;
       setSiteConfig(custom.detail ?? loadSiteConfig());
     };
+    const onFlag = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled: boolean }>;
+      setNavV2(custom.detail?.enabled ?? isNavTreeV2Enabled());
+    };
     window.addEventListener(SITE_CONFIG_UPDATED_EVENT, onUpdate);
-    return () => window.removeEventListener(SITE_CONFIG_UPDATED_EVENT, onUpdate);
+    window.addEventListener(NAV_TREE_V2_CHANGED_EVENT, onFlag);
+    return () => {
+      window.removeEventListener(SITE_CONFIG_UPDATED_EVENT, onUpdate);
+      window.removeEventListener(NAV_TREE_V2_CHANGED_EVENT, onFlag);
+    };
   }, []);
 
   const sidebarLogoUrl = siteConfig
@@ -196,43 +225,84 @@ function SidebarContent({
               )}
             </button>
           )}
-          {NAV_CATEGORIES.map((cat) => {
-            const Icon = CATEGORY_ICONS[cat.id] || Home;
-            const isActive = activeCategory.id === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                title={cat.label}
-                onClick={() => onSelectTab(cat.defaultTab)}
-                className="group flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors cursor-pointer"
-              >
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all ${
-                    isActive
-                      ? 'shadow-xs ring-1 ring-black/5 dark:ring-white/10'
-                      : 'text-zinc-500 dark:text-zinc-400 group-hover:bg-zinc-200/70 dark:group-hover:bg-zinc-800/70'
-                  }`}
-                  style={
-                    isActive
-                      ? { backgroundColor: `${cat.dotColor}1f`, color: cat.dotColor }
-                      : undefined
-                  }
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <span
-                  className={`max-w-[70px] truncate text-[10px] leading-tight ${
-                    isActive
-                      ? 'font-semibold text-zinc-950 dark:text-white'
-                      : 'font-medium text-zinc-500 dark:text-zinc-400'
-                  }`}
-                >
-                  {CATEGORY_SHORT_LABELS[cat.id] || cat.label}
-                </span>
-              </button>
-            );
-          })}
+          {navV2
+            ? visibleV2Groups.map((grp) => {
+                const Icon = CATEGORY_ICONS[grp.id] || Home;
+                const isActive = activeV2Group.id === grp.id;
+                return (
+                  <button
+                    key={grp.id}
+                    type="button"
+                    title={grp.label}
+                    onClick={() => {
+                      setSelectedV2GroupId(grp.id);
+                      onSelectTab(grp.defaultTab);
+                    }}
+                    className="group flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors cursor-pointer"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all ${
+                        isActive
+                          ? 'shadow-xs ring-1 ring-black/5 dark:ring-white/10'
+                          : 'text-zinc-500 dark:text-zinc-400 group-hover:bg-zinc-200/70 dark:group-hover:bg-zinc-800/70'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: `${grp.dotColor}1f`, color: grp.dotColor }
+                          : undefined
+                      }
+                    >
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span
+                      className={`max-w-[70px] truncate text-[10px] leading-tight ${
+                        isActive
+                          ? 'font-semibold text-zinc-950 dark:text-white'
+                          : 'font-medium text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {grp.shortLabel}
+                    </span>
+                  </button>
+                );
+              })
+            : NAV_CATEGORIES.map((cat) => {
+                const Icon = CATEGORY_ICONS[cat.id] || Home;
+                const isActive = activeCategory.id === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    title={cat.label}
+                    onClick={() => onSelectTab(cat.defaultTab)}
+                    className="group flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors cursor-pointer"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all ${
+                        isActive
+                          ? 'shadow-xs ring-1 ring-black/5 dark:ring-white/10'
+                          : 'text-zinc-500 dark:text-zinc-400 group-hover:bg-zinc-200/70 dark:group-hover:bg-zinc-800/70'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: `${cat.dotColor}1f`, color: cat.dotColor }
+                          : undefined
+                      }
+                    >
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span
+                      className={`max-w-[70px] truncate text-[10px] leading-tight ${
+                        isActive
+                          ? 'font-semibold text-zinc-950 dark:text-white'
+                          : 'font-medium text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {CATEGORY_SHORT_LABELS[cat.id] || cat.label}
+                    </span>
+                  </button>
+                );
+              })}
         </nav>
 
         {/* Alt Kısım: Yalnızca Büyük Ayarlar İkonu (/settings sayfasına gider) */}
@@ -262,12 +332,12 @@ function SidebarContent({
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold text-white"
-                style={{ backgroundColor: activeCategory.dotColor }}
+                style={{ backgroundColor: navV2 ? activeV2Group.dotColor : activeCategory.dotColor }}
               >
-                {activeCategory.label.charAt(0).toUpperCase()}
+                {navV2 ? activeV2Group.orderLabel : activeCategory.label.charAt(0).toUpperCase()}
               </span>
               <span className="truncate text-sm font-bold text-zinc-950 dark:text-white">
-                {activeCategory.label}
+                {navV2 ? activeV2Group.label : activeCategory.label}
               </span>
             </div>
             {isMobile && (
@@ -310,59 +380,142 @@ function SidebarContent({
           {/* Alt Menü Öğeleri */}
           <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-2">
             <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Menüler
+              {navV2 ? 'Ana Alanlar' : 'Menüler'}
             </div>
-            {activeCategory.tabs.map((tab) => {
-              const isTabActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleNav(tab.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer ${
-                    isTabActive
-                      ? 'font-semibold text-zinc-950 dark:text-white'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-950 dark:hover:text-zinc-100'
-                  }`}
-                  style={
-                    isTabActive
-                      ? { backgroundColor: `${activeCategory.dotColor}1a` }
-                      : undefined
+            {navV2 ? (
+              <>
+                {activeV2Group.primaryItems.map((item) => {
+                  const isTabActive = Boolean(item.dashboard_tab && activeTab === item.dashboard_tab);
+                  if (item.route.startsWith('/') && !item.dashboard_tab) {
+                    return (
+                      <Link
+                        key={item.legacy_key}
+                        href={item.route}
+                        onClick={() => isMobile && onClose()}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: activeV2Group.dotColor }}
+                        />
+                        <span className="truncate">{item.new_label}</span>
+                      </Link>
+                    );
                   }
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{
-                      backgroundColor: isTabActive ? activeCategory.dotColor : '#a1a1aa',
-                    }}
-                  />
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              );
-            })}
+                  return (
+                    <div key={item.legacy_key} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => item.dashboard_tab && handleNav(item.dashboard_tab)}
+                        className={`flex flex-1 min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer ${
+                          isTabActive
+                            ? 'font-semibold text-zinc-950 dark:text-white'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-950 dark:hover:text-zinc-100'
+                        }`}
+                        style={
+                          isTabActive
+                            ? { backgroundColor: `${activeV2Group.dotColor}1a` }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: isTabActive ? activeV2Group.dotColor : '#a1a1aa',
+                          }}
+                        />
+                        <span className="truncate">{item.new_label}</span>
+                      </button>
+                      {item.route && (
+                        <Link
+                          href={item.route}
+                          title={`${item.new_label} tam ekran`}
+                          onClick={() => isMobile && onClose()}
+                          className="rounded-md px-1.5 py-1 text-[10px] font-medium text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-700 dark:hover:text-zinc-200"
+                        >
+                          ↗
+                        </Link>
+                      )}
+                    </div>
+                  );
+                })}
 
-            {activeCategory.id === 'sozlesme' && (
-              <div className="mt-3 space-y-0.5 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Hakediş Kanıt Zinciri
-                </div>
-                {[
-                  { href: '/zincir', label: '1. Tek Zincir (Metraj & Onay)' },
-                  { href: '/yesil-defter', label: '2. Yeşil Defter (Kümülatif)' },
-                  { href: '/hakedis-yonetimi', label: '3. Hakediş Yönetimi Paneli' },
-                  { href: '/hakedis-hesabi', label: '4. Hakediş Hesabı (7 Sekme)' },
-                ].map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => isMobile && onClose()}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-600 dark:text-zinc-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                  >
-                    <span className="h-2 w-2 rounded-full shrink-0 bg-emerald-500" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                ))}
-              </div>
+                {activeV2Group.secondaryItems.length > 0 && (
+                  <div className="mt-3 space-y-1 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
+                    <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Kayıt İçi Sekme / Çekmece
+                    </div>
+                    {activeV2Group.secondaryItems.slice(0, 4).map((sec) => (
+                      <Link
+                        key={sec.legacy_key}
+                        href={sec.route}
+                        onClick={() => isMobile && onClose()}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+                      >
+                        <span className="truncate">{sec.new_label}</span>
+                        <span className="shrink-0 rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-zinc-500">
+                          {sec.kind === 'secondary_drawer' ? 'Çekmece' : 'Sekme'}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {activeCategory.tabs.map((tab) => {
+                  const isTabActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleNav(tab.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer ${
+                        isTabActive
+                          ? 'font-semibold text-zinc-950 dark:text-white'
+                          : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-zinc-950 dark:hover:text-zinc-100'
+                      }`}
+                      style={
+                        isTabActive
+                          ? { backgroundColor: `${activeCategory.dotColor}1a` }
+                          : undefined
+                      }
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: isTabActive ? activeCategory.dotColor : '#a1a1aa',
+                        }}
+                      />
+                      <span className="truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+
+                {activeCategory.id === 'sozlesme' && (
+                  <div className="mt-3 space-y-0.5 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
+                    <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Hakediş Kanıt Zinciri
+                    </div>
+                    {[
+                      { href: '/zincir', label: '1. Tek Zincir (Metraj & Onay)' },
+                      { href: '/yesil-defter', label: '2. Yeşil Defter (Kümülatif)' },
+                      { href: '/hakedis-yonetimi', label: '3. Hakediş Yönetimi Paneli' },
+                      { href: '/hakedis-hesabi', label: '4. Hakediş Hesabı (7 Sekme)' },
+                    ].map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => isMobile && onClose()}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-600 dark:text-zinc-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                      >
+                        <span className="h-2 w-2 rounded-full shrink-0 bg-emerald-500" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
