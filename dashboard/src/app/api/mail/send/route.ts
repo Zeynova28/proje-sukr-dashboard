@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireServerAuth } from '@/lib/serverGuard';
 
 interface SendMailBody {
   to?: string;
@@ -11,6 +12,13 @@ interface SendMailBody {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireServerAuth(req, {
+      resource: 'user_role_param',
+      action: 'create',
+      entityType: 'mail',
+    });
+    if (!auth.ok) return auth.response;
+
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {
       return NextResponse.json(

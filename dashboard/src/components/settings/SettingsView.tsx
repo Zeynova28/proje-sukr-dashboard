@@ -18,11 +18,16 @@ import { supabase, type Profile } from '@/lib/supabase';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PermissionsManagerPanel } from '@/components/rbac/PermissionsManagerPanel';
+import { PendingTasksPanel } from '@/components/workflow/PendingTasksPanel';
+import { resolveUnifiedRole } from '@/lib/rbac';
 
-type SettingsTab = 'profil' | 'abonelik' | 'bildirim' | 'ekip' | 'guvenlik';
+type SettingsTab = 'profil' | 'abonelik' | 'bildirim' | 'ekip' | 'guvenlik' | 'yetki' | 'bekleyen-isler';
 
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string; icon: typeof User }> = [
   { id: 'profil', label: 'Profil & Avatar', icon: User },
+  { id: 'bekleyen-isler', label: 'Bekleyen İşlerim', icon: Bell },
+  { id: 'yetki', label: 'Yetki & Roller', icon: Shield },
   { id: 'abonelik', label: 'Abonelik & Plan', icon: CreditCard },
   { id: 'bildirim', label: 'Bildirim Tercihleri', icon: Bell },
   { id: 'ekip', label: 'Ekip Bilgileri', icon: Users },
@@ -560,6 +565,16 @@ export function SettingsView({
           </Card>
         </div>
       )}
+
+      {/* 6. YETKİ & ROLLER */}
+      {tab === 'yetki' && (
+        <PermissionsManagerPanel
+          canManage={resolveUnifiedRole(profile) === 'sistem_yoneticisi' || profile.role === 'admin'}
+        />
+      )}
+
+      {/* 7. BEKLEYEN İŞLERİM & BİLDİRİMLER */}
+      {tab === 'bekleyen-isler' && <PendingTasksPanel />}
     </div>
   );
 }

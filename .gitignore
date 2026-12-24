@@ -5,3 +5,4 @@ dashboard/.env.local
 .env*.local
 .mcp.json
 *.log
+backups/

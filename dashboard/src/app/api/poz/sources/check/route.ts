@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server';
 import { computeContentHash } from '@/lib/smartPozEngine';
+import { requireServerAuth } from '@/lib/serverGuard';
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireServerAuth(req, {
+      resource: 'position',
+      action: 'update',
+      entityType: 'position_sources',
+    });
+    if (!auth.ok) return auth.response;
+
     const body = await req.json();
     const url = String(body?.url ?? '').trim();
     const requiresLicense = Boolean(body?.requiresLicense);

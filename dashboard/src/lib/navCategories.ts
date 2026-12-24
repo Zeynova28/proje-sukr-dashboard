@@ -31,6 +31,7 @@ export const NAV_CATEGORIES: NavCategory[] = [
     dotColor: '#8b5cf6',
     defaultTab: 'matrix',
     tabs: [
+      { id: 'modeling', label: 'Proje Modelleme' },
       { id: 'matrix', label: 'İmalat Takibi' },
       { id: 'tasks', label: 'Görevler' },
       { id: 'agenda', label: 'Ajanda' },

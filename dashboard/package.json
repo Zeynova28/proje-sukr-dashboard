@@ -7,6 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --no-warnings --import ./scripts/ts-loader.mjs --test tests/*.test.ts",
+    "test:integration": "node --no-warnings --import ./scripts/ts-loader.mjs --test tests/integration/*.test.ts",
+    "test:e2e": "node --no-warnings --import ./scripts/ts-loader.mjs --test tests/e2e/*.test.ts",
+    "test": "node --no-warnings --import ./scripts/ts-loader.mjs --test tests/*.test.ts tests/integration/*.test.ts tests/e2e/*.test.ts",
+    "backup": "node scripts/backup-encrypted.mjs",
+    "restore:test": "node scripts/restore-verify.mjs",
     "import-excel": "node --no-warnings --use-system-ca --env-file=.env.local scripts/import-excel.ts"
   },
   "dependencies": {

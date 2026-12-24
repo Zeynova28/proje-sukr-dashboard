@@ -30,6 +30,7 @@ import {
 import { fmtCurrencyTR, fmtDateTR } from '@/lib/sozlesmePozCalc';
 import { POSITION_GROUPS, POSITION_UNITS } from '@/lib/sozlesmePozTypes';
 import { PozExcelImportView } from './PozExcelImportView';
+import { CustomPozWizardPanel, PozDetectiveSearchPanel } from './PozCustomAndDetectivePanels';
 
 interface PozYonetimiHubProps {
   projectId?: string;
@@ -38,6 +39,8 @@ interface PozYonetimiHubProps {
 
 const ACTIVE_SUBMENUS = new Set<PozSubMenu>([
   'ana-kutuphane',
+  'yeni-poz',
+  'ozel-pozlarim',
   'excel-pdf-aktarma',
   'kaynak-kurumlar',
   'degisiklik-gecmisi',
@@ -45,6 +48,8 @@ const ACTIVE_SUBMENUS = new Set<PozSubMenu>([
 
 const SUBMENU_PERMISSIONS: Partial<Record<PozSubMenu, PozPermissionKey>> = {
   'ana-kutuphane': 'poz:view',
+  'yeni-poz': 'poz:create_custom',
+  'ozel-pozlarim': 'poz:view',
   'excel-pdf-aktarma': 'poz:import_staging',
   'kaynak-kurumlar': 'poz:view',
   'degisiklik-gecmisi': 'poz:view',
@@ -511,6 +516,19 @@ export function PozYonetimiHub({ projectId, projectName }: PozYonetimiHubProps) 
           </div>
         </Card>
       )}
+
+      {/* 5. YENİ ÖZEL POZ (5 ADIMLI SİHİRBAZ) */}
+      {subMenu === 'yeni-poz' && (
+        <CustomPozWizardPanel
+          onCreated={() => {
+            void loadSummary();
+            void loadPositions();
+          }}
+        />
+      )}
+
+      {/* 6. ÖZEL POZLAR & POZ DEDEKTİFİ */}
+      {subMenu === 'ozel-pozlarim' && <PozDetectiveSearchPanel />}
 
       {/* POZ DETAY MODALI: Genel | Fiyat Geçmişi | Analiz | Belgeler | Kullanım (Yakında) */}
       {detailPos && (

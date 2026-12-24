@@ -12,6 +12,8 @@ const SLUG_TO_TAB: Record<string, DashboardTab> = {
   support: 'support',
   matris: 'matrix',
   matrix: 'matrix',
+  modelleme: 'modeling',
+  modeling: 'modeling',
   haftalik: 'weekly',
   weekly: 'weekly',
   sozlesmeler: 'contracts',

@@ -37,6 +37,7 @@ export type DashboardTab =
   | 'support'
   | 'planner'
   | 'matrix'
+  | 'modeling'
   | 'weekly'
   | 'contracts'
   | 'cost'
@@ -55,6 +56,7 @@ export const NAV_ITEMS: {
   { id: 'agenda', label: 'Ajanda' },
   { id: 'tasks', label: 'Görevler' },
   { id: 'matrix', label: 'İmalat Takibi' },
+  { id: 'modeling', label: 'Proje Modelleme' },
   { id: 'procurement', label: 'Satın Alma Talepleri' },
   { id: 'contracts', label: 'Sözleşmeler & Taşeron' },
   { id: 'cost', label: 'Bütçe ve Maliyet' },

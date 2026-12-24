@@ -74,14 +74,15 @@ export function Header({
           <Search className="h-4 w-4" />
         </button>
 
-        <button
-          type="button"
+        <Link
+          href="/settings"
+          title="Bekleyen İşlerim ve Bildirimler"
           aria-label="Bildirimler"
           className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700 cursor-pointer"
         >
           <Bell className="h-4 w-4" />
           <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-zinc-900" />
-        </button>
+        </Link>
 
         <button
           type="button"

@@ -1,0 +1,39 @@
+name: Scheduled Encrypted Backup
+
+on:
+  schedule:
+    # Her gün 00:00 UTC (03:00 TRT)
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  encrypted-backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install PostgreSQL client (pg_dump)
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Run encrypted backup (DB + Storage metadata)
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          BACKUP_DIR: ${{ runner.temp }}/raumops-backups
+          BACKUP_RETENTION_DAYS: '30'
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node dashboard/scripts/backup-encrypted.mjs
+
+      - name: Upload encrypted backup artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: raumops-encrypted-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/raumops-backups/*.enc*
+          retention-days: 30

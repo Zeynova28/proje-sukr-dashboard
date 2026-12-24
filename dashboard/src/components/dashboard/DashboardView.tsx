@@ -28,6 +28,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { NAV_ITEMS, type DashboardTab } from '@/components/layout/Sidebar';
 import { PlanGuard } from '@/components/auth/PlanGuard';
+import { DynamicProjectModelingHub } from '@/components/modeling/DynamicProjectModelingHub';
 import type { Profile } from '@/lib/supabase';
 import { KpiGrid } from '@/components/dashboard/KpiGrid';
 import { BlockOverview } from '@/components/dashboard/BlockOverview';
@@ -58,6 +59,7 @@ const TAB_SLUGS: Partial<Record<DashboardTab, string>> = {
   support: 'destek',
   planner: 'plan-editoru',
   matrix: 'matris',
+  modeling: 'modelleme',
   weekly: 'haftalik',
   contracts: 'sozlesmeler',
   cost: 'maliyet',
@@ -756,7 +758,11 @@ function DashboardContent({
             </div>
           )}
 
-          {activeTab === 'matrix' && (
+          {activeTab === 'modeling' && (
+        <DynamicProjectModelingHub projectId={projectId} />
+      )}
+
+      {activeTab === 'matrix' && (
             <Button variant="default" size="sm" onClick={() => setAddItemModalOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               İmalat Kalemi Ekle
@@ -860,6 +866,10 @@ function DashboardContent({
             router.push(code ? `/${code}/matris` : '/matris');
           }}
         />
+      )}
+
+      {activeTab === 'modeling' && (
+        <DynamicProjectModelingHub projectId={projectId} />
       )}
 
       {activeTab === 'matrix' && (
