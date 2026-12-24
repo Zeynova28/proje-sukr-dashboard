@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PlanGuard } from '@/components/auth/PlanGuard';
 import { AppShell } from '@/components/layout/AppShell';
-import { DynamicProjectModelingHub } from '@/components/modeling/DynamicProjectModelingHub';
+import { ProjectModelingLanding } from '@/components/modeling/ProjectModelingLanding';
 import { supabase, type Project } from '@/lib/supabase';
 
 export default function DynamicModelingPage() {
@@ -42,7 +42,7 @@ export default function DynamicModelingPage() {
           profile={profile}
           onSignOut={handleSignOut}
         >
-          <DynamicProjectModelingHub projectId={projectId} />
+          <ProjectModelingLanding initialProjectId={null} />
         </AppShell>
       )}
     </PlanGuard>

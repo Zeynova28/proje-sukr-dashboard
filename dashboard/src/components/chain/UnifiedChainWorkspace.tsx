@@ -100,6 +100,7 @@ export function UnifiedChainWorkspace({ initialProjectId = null }: Props) {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [draftState, setDraftState] = useState<DraftState>('idle');
+  const [returnToUrl, setReturnToUrl] = useState<string | null>(null);
 
   // 1. Yeni Proje Formu
   const [projForm, setProjForm] = useState({ name: '', code: '', location: '' });
@@ -139,11 +140,23 @@ export function UnifiedChainWorkspace({ initialProjectId = null }: Props) {
     is_deduction: false,
   });
 
-  // Otomatik taslak yükle
+  // URL bağlam parametrelerini (Yeşil Defter'den filtreli geçiş + geri dönüş) ve otomatik taslağı yükle
   useEffect(() => {
     try {
+      const qs = new URLSearchParams(window.location.search);
+      const qStep = qs.get('step') as ChainStep | null;
+      const qProj = qs.get('projectId');
+      const qCont = qs.get('contractId');
+      const qPoz = qs.get('pozId');
+      const qRet = qs.get('returnTo');
+      if (qStep && ['proje', 'sozlesme', 'poz', 'mahal', 'metraj', 'onay'].includes(qStep)) setStep(qStep);
+      if (qProj) setProjectId(qProj);
+      if (qCont) setContractId(qCont);
+      if (qPoz) setMetrajForm((f) => ({ ...f, contract_position_id: qPoz }));
+      if (qRet && qRet.startsWith('/')) setReturnToUrl(qRet);
+
       const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) {
+      if (raw && !qProj && !qCont) {
         const d = JSON.parse(raw);
         if (d.projectId && !initialProjectId) setProjectId(d.projectId);
         if (d.contractId) setContractId(d.contractId);
@@ -488,6 +501,15 @@ export function UnifiedChainWorkspace({ initialProjectId = null }: Props) {
     const json = await res.json();
     if (!json.ok) return setNotice({ type: 'err', text: json.error || 'Onay güncellenemedi.' });
     setNotice({ type: 'ok', text: is_cancelled ? 'Metraj satırı iptal edildi.' : approval_status === 'onaylandi' ? 'Metraj onaylandı ve salt okunur kilitlendi.' : 'Metraj reddedildi.' });
+    if (approval_status === 'onaylandi' && typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel('raumops_green_book_sync');
+        bc.postMessage({ type: 'metraj_approved', contractId });
+        bc.close();
+      } catch {
+        // ignore
+      }
+    }
     await loadContractScopedData(contractId);
   };
 
@@ -521,7 +543,32 @@ export function UnifiedChainWorkspace({ initialProjectId = null }: Props) {
               </select>
             </label>
           </div>
-          <DraftStatusBadge state={draftState} />
+          <div className="flex items-center gap-2">
+            {returnToUrl && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  window.location.href = returnToUrl;
+                }}
+              >
+                ← Yeşil Deftere Dön (Aynı Filtreyle)
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const qs = new URLSearchParams();
+                if (projectId) qs.set('projectId', projectId);
+                if (contractId) qs.set('contractId', contractId);
+                window.location.href = `/yesil-defter?${qs.toString()}`;
+              }}
+            >
+              7. Yeşil Defter →
+            </Button>
+            <DraftStatusBadge state={draftState} />
+          </div>
         </div>
 
         {/* 6 Adımlı Zincir Navigasyonu */}

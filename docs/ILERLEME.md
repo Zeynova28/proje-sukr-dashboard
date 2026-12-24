@@ -8,8 +8,8 @@ Tek zinciri eksiksiz, kiracı izoleli ve tutarlı çalıştırmak: Sözleşme > 
 1. [x] Envanter | 2. [x] Mimari ve veri modeli | 3. [x] Test altyapısı ve yedekleme (`TEST_VE_YEDEK.md`) | 4. [x] Rol/yetki, işlem geçmişi ve iş takibi (`YETKI.md`, dal: `feat/step-3-4-test-backup-rbac`)
 5. [x] Proje, firma, cari, mahal & dinamik veri (`VERI_KAYNAKLARI.md`, `025`) | 6. [x] Sözleşme yönetimi (`SOZLESME.md`, `026`, `/sozlesme-yonetimi`, dal: `feat/step-6-contracts-management`)
 7. [x] Poz kütüphanesi (`POZ_KUTUPHANESI.md`) | 8. [x] Sözleşme pozları ve ilave işler (`SOZLESME_POZLARI.md`, `027`, Kabul #8 & #12 aktif, dal: `feat/step-8-contract-positions-extra-works`)
-9. [~] Metraj ve ataşman (`METRAJ.md`, 9A & 9B tamam — 9C/9D bekliyor, dal: `feat/step-9-metraj-atasman`) | 10. [ ] Yeşil defter | 11. [ ] Hakediş hesabı
-12. [ ] Vergi, kesinti, fiyat farkı | 13. [ ] Hakediş onayı ve çıktıları | 14. [ ] Fatura, cari, nakit akışı | 15. [ ] Günlük ve puantaj
+9. [~] Metraj ve ataşman (`METRAJ.md`, 9A/9B + Ara Adım 9.5 Tek Zincir tamam) | 10. [x] Yeşil defter (`YESIL_DEFTER.md`, 10A–10D + `033`/`034` test DB E2E tamam) | 11. [x] Hakediş hesabı (`HAKEDIS.md`, `SOZLUK.md`, 11A–11D + `035`/`036` test DB E2E tamam)
+12. [~] Vergi, kesinti, fiyat farkı & SLA (`VERGI_KESINTI_FF.md`, `HAKEDIS_SLA_MIMARI.md`, 12A+12B tamam: `037`+`038`+`039`+`040` test DB doğrulandı, `taxFxPriceDiffEngine`, `/api/tax-fx/calculate`, Kabul #3/#4/#5/#6/#7/#10/#14 aktif) | 13. [ ] Hakediş onayı ve çıktıları | 14. [ ] Fatura, cari, nakit akışı | 15. [ ] Günlük ve puantaj
 16. [ ] Satın alma ve stok | 17. [ ] Taşeron hakedişi ve makine/yakıt | 18. [ ] Maliyet paneli ve iş programı | 19. [ ] İSG, kalite, doküman, bildirim | 20. [ ] Uçtan uca test ve yayın
 
 ## Kesinleşmiş Mimari Kararlar
@@ -26,4 +26,4 @@ Tek zinciri eksiksiz, kiracı izoleli ve tutarlı çalıştırmak: Sözleşme > 
 - 2026-12-24: Adım 1–8, **Adım 9A/9B**, **Uyum Sıra 1 (`030` Çift Profil UI/API)**, **Dinamik Proje Modelleme (`031`)**, **Görsel Proje Şablonları (`032`)** ve **Ara Adım 9.5 (Tek Zincir Çalışma Alanı: Proje › Sözleşme › Poz › Mahal › Metraj › Onay — sahte verisiz, gerçek DB bağlantılı `/zincir` ve `/sozlesme-yonetimi`)** tamamlandı ve `origin/master`'a gönderildi.
 
 ## Sıradaki Adım
-- **Adım 9C (Metraj Masası, Mobil <1 dk Saha Girişi & Çevrimdışı Çakışma Çözücü)** veya **Adım 10 (Yeşil Defter)** — `ONAY` bekleniyor.
+- **Adım 12C (Vergi Parametresi, Fiyat Farkı, Avans/Teminat & TCMB Kur Ekranları + Hakediş `TASLAK→ONAYLI` Entegrasyonu)** — `ONAY` bekleniyor.

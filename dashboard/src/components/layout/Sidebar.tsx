@@ -340,6 +340,30 @@ function SidebarContent({
                 </button>
               );
             })}
+
+            {activeCategory.id === 'sozlesme' && (
+              <div className="mt-3 space-y-0.5 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Hakediş Kanıt Zinciri
+                </div>
+                {[
+                  { href: '/zincir', label: '1. Tek Zincir (Metraj & Onay)' },
+                  { href: '/yesil-defter', label: '2. Yeşil Defter (Kümülatif)' },
+                  { href: '/hakedis-yonetimi', label: '3. Hakediş Yönetimi Paneli' },
+                  { href: '/hakedis-hesabi', label: '4. Hakediş Hesabı (7 Sekme)' },
+                ].map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => isMobile && onClose()}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-600 dark:text-zinc-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                  >
+                    <span className="h-2 w-2 rounded-full shrink-0 bg-emerald-500" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

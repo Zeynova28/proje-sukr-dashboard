@@ -20,6 +20,15 @@ import {
   validateMetrajForGreenBook,
   type MetrajLineInput,
 } from '../src/lib/metrajAtasmanEngine';
+import {
+  calculateFxDifference,
+  calculateHakedisTaxAndDeductions,
+  MissingTaxParameterError,
+  resolveExchangeRate,
+  type ExchangeRateRecord,
+  type TaxParameterRecord,
+} from '../src/lib/taxFxPriceDiffEngine';
+import { validateHakedisTransition } from '../src/lib/hakedisEngine';
 
 describe('Hakediş Mevcut Hesaplama Motoru (Gerçek Çalışan Testler)', () => {
   it('Metraj satır miktarı (en × boy × yükseklik × adet × benzer) doğru hesaplanır', () => {
@@ -180,11 +189,155 @@ describe('docs/HAKEDIS_KURALLARI.md — Kabul Senaryoları (Henüz Kodlanmayanla
     const billedCheck = validateMetrajForGreenBook(existing[0]);
     assert.equal(billedCheck.ok, false);
   });
-  it('Kabul #3: Eksik vergi/kesinti parametresinde fallback yok, MISSING_TAX_PARAMETER hatası (Adım 12)', { todo: 'Adım 12 tax_deduction_parameters servisi bekleniyor' });
-  it('Kabul #4: 2026 kısmi tevkifat alt sınırı (KDV dahil 12.000 TL altı -> 0 TL) (Adım 12)', { todo: 'Adım 12 parametrik tevkifat kural motoru bekleniyor' });
-  it('Kabul #5: KDV mükellefi alıcı 5.000.000 TL sözleşme bedeli eşiği (Adım 12)', { todo: 'Adım 12 alıcı tipi + sözleşme eşik motoru bekleniyor' });
-  it('Kabul #6: Parametre değişikliği geçmiş tahakkuk etmiş hakedişi değiştirmez (Adım 12)', { todo: 'Adım 12 parameter_snapshot bekleniyor' });
-  it('Kabul #7: Tahakkuk sonrası hakedis_reports/hakedis_lines UPDATE/DELETE engeli (Adım 11-13)', { todo: 'Adım 11-13 immutability trigger bekleniyor' });
+  it('Kabul #3: Eksik vergi/kesinti parametresinde fallback yok, MISSING_TAX_PARAMETER hatası (Adım 12B - AKTİF)', () => {
+    assert.throws(
+      () =>
+        calculateHakedisTaxAndDeductions({
+          asOfDate: '2026-12-24',
+          contractId: 'c1',
+          sectorType: 'ozel',
+          contractRole: 'isveren',
+          buyerTaxCategory: 'diger',
+          isMultiYear: false,
+          contractAmountWithKdv: 1000000,
+          currentManufacturingAmount: 100000,
+          parameters: [], // KDV parametresi yok -> fallback YASAK!
+        }),
+      (err: unknown) => err instanceof MissingTaxParameterError && err.code === 'MISSING_TAX_PARAMETER' && err.paramCode === 'kdv'
+    );
+  });
+  it('Kabul #4: 2026 kısmi tevkifat alt sınırı (KDV dahil 12.000 TL altı -> 0 TL) (Adım 12B - AKTİF)', () => {
+    const params: TaxParameterRecord[] = [
+      { id: 'p-kdv', param_code: 'kdv', value: 0.20, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+      { id: 'p-tev', param_code: 'kdv_tevkifat', value: 0.40, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+      { id: 'p-alt', param_code: 'kdv_tevkifat_alt_sinir', value: 12000, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+    ];
+    // 9.000 + 1.800 KDV = 10.800 TL (< 12.000 TL) -> tevkifat 0 TL
+    const below = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-24',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'belirlenmis_alici',
+      isMultiYear: false,
+      contractAmountWithKdv: 500000,
+      currentManufacturingAmount: 9000,
+      parameters: params,
+    });
+    assert.equal(below.withholdingApplied, false);
+    assert.equal(below.withholdingAmount, 0);
+
+    // 10.000 + 2.000 KDV = 12.000 TL (>= 12.000 TL) -> tevkifat 800 TL (4/10)
+    const atLimit = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-24',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'belirlenmis_alici',
+      isMultiYear: false,
+      contractAmountWithKdv: 500000,
+      currentManufacturingAmount: 10000,
+      parameters: params,
+    });
+    assert.equal(atLimit.withholdingApplied, true);
+    assert.equal(atLimit.withholdingAmount, 800);
+  });
+  it('Kabul #5: KDV mükellefi alıcı 5.000.000 TL sözleşme bedeli eşiği (Adım 12B - AKTİF)', () => {
+    const params: TaxParameterRecord[] = [
+      { id: 'p-kdv', param_code: 'kdv', value: 0.20, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+      { id: 'p-tev', param_code: 'kdv_tevkifat', value: 0.40, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+      { id: 'p-alt', param_code: 'kdv_tevkifat_alt_sinir', value: 12000, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+      { id: 'p-esik', param_code: 'kdv_tevkifat_sozlesme_esik', value: 5000000, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+    ];
+    const under = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-24',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'kdv_mukellefi',
+      isMultiYear: false,
+      contractAmountWithKdv: 4999999.99,
+      currentManufacturingAmount: 100000,
+      parameters: params,
+    });
+    assert.equal(under.withholdingApplied, false);
+    assert.equal(under.withholdingAmount, 0);
+
+    const over = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-24',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'kdv_mukellefi',
+      isMultiYear: false,
+      contractAmountWithKdv: 5000000,
+      currentManufacturingAmount: 100000,
+      parameters: params,
+    });
+    assert.equal(over.withholdingApplied, true);
+    assert.equal(over.withholdingAmount, 8000);
+  });
+  it('Kabul #6: Parametre değişikliği geçmiş tahakkuk etmiş hakedişi değiştirmez (Adım 12B - AKTİF)', () => {
+    const params: TaxParameterRecord[] = [
+      { id: 'kdv-2026', param_code: 'kdv', value: 0.20, valid_from: '2026-01-01', valid_to: '2026-12-31', approval_status: 'onaylandi', version_tag: '2026-v1' },
+      { id: 'kdv-2027', param_code: 'kdv', value: 0.22, valid_from: '2027-01-01', approval_status: 'onaylandi', version_tag: '2027-v1' },
+    ];
+    const pastAccrued = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-15',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'diger',
+      isMultiYear: false,
+      contractAmountWithKdv: 1000000,
+      currentManufacturingAmount: 100000,
+      parameters: params,
+    });
+    assert.equal(pastAccrued.kdvAmount, 20000);
+    assert.equal(pastAccrued.parameterSnapshot[0].value, 0.20);
+    assert.equal(Object.isFrozen(pastAccrued.parameterSnapshot), true);
+
+    const futurePeriod = calculateHakedisTaxAndDeductions({
+      asOfDate: '2027-01-15',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'diger',
+      isMultiYear: false,
+      contractAmountWithKdv: 1000000,
+      currentManufacturingAmount: 100000,
+      parameters: params,
+    });
+    assert.equal(futurePeriod.kdvAmount, 22000);
+    // Geçmiş onaylı snapshot hâlâ %20
+    assert.equal(pastAccrued.parameterSnapshot[0].value, 0.20);
+  });
+  it('Kabul #7: Tahakkuk sonrası hakedis_reports/hakedis_lines değiştirme/geri alma engeli (Adım 11 - AKTİF)', () => {
+    const doubleApprove = validateHakedisTransition({
+      currentStatus: 'onayli',
+      targetStatus: 'onayli',
+      role: 'patron',
+      reconciliationOk: true,
+      blockingReasonsCount: 0,
+    });
+    assert.equal(doubleApprove.ok, false);
+    const revertApproved = validateHakedisTransition({
+      currentStatus: 'onayli',
+      targetStatus: 'taslak',
+      role: 'patron',
+      reconciliationOk: true,
+      blockingReasonsCount: 0,
+    });
+    assert.equal(revertApproved.ok, false);
+    const revertPaid = validateHakedisTransition({
+      currentStatus: 'odendi',
+      targetStatus: 'kontrolde',
+      role: 'patron',
+      reconciliationOk: true,
+      blockingReasonsCount: 0,
+    });
+    assert.equal(revertPaid.ok, false);
+  });
   it('Kabul #8: Miktar aşımı yetkili onay veya ek protokol olmadan kilitlenemez (Adım 8 - AKTİF)', () => {
     const blocked = evaluatePositionOverrun({ contractQty: 100, cumulativeQty: 115, overrunLimitPct: 0 });
     assert.equal(blocked.canLock, false);
@@ -192,7 +345,26 @@ describe('docs/HAKEDIS_KURALLARI.md — Kabul Senaryoları (Henüz Kodlanmayanla
     assert.equal(allowed.canLock, true);
   });
   it('Kabul #9: Eşzamanlı onayda tek tahakkuk + tek idempotent fatura (Adım 13-14)', { todo: 'Adım 13-14 FOR UPDATE RPC + idempotency key bekleniyor' });
-  it('Kabul #10: Avans mahsubu kalan avans bakiyesini aşamaz, hareket satırı yazar (Adım 12)', { todo: 'Adım 12 contract_advance_movements bekleniyor' });
+  it('Kabul #10: Avans mahsubu kalan avans bakiyesini aşamaz, hareket satırı yazar (Adım 12B - AKTİF)', () => {
+    const params: TaxParameterRecord[] = [
+      { id: 'p-kdv', param_code: 'kdv', value: 0.20, valid_from: '2026-01-01', approval_status: 'onaylandi' },
+    ];
+    const res = calculateHakedisTaxAndDeductions({
+      asOfDate: '2026-12-24',
+      contractId: 'c1',
+      sectorType: 'ozel',
+      contractRole: 'isveren',
+      buyerTaxCategory: 'diger',
+      isMultiYear: false,
+      contractAmountWithKdv: 1000000,
+      currentManufacturingAmount: 350000,
+      advance: { rate: 0.10, baseType: 'I', remainingBalance: 20000 }, // %10 = 35.000 ama kalan 20.000!
+      parameters: params,
+    });
+    assert.equal(res.advanceOffsetAmount, 20000);
+    assert.equal(res.advanceRemainingAfter, 0);
+    assert.deepEqual(res.advanceMovement, { movement_type: 'mahsup', amount: 20000 });
+  });
   it('Kabul #11: Tek ödemenin birden fazla faturaya dağıtımı ve kısmi tahsilat (Adım 14)', { todo: 'Adım 14 payment_allocations bekleniyor' });
   it('Kabul #12: Taşeron pozunun işveren poz miktarını aşmasında uyarı/onay (Adım 8 - AKTİF)', () => {
     const check = evaluateSubcontractorVsEmployerQty({
@@ -204,5 +376,27 @@ describe('docs/HAKEDIS_KURALLARI.md — Kabul Senaryoları (Henüz Kodlanmayanla
     assert.ok(Boolean(check.warning));
   });
   it('Kabul #13: Devam eden iş açılış kümülatifi ve ilk hakediş sonrası kilitleme (Adım 6-11)', { todo: 'Adım 6-11 contract_opening_balances bekleniyor' });
-  it('Kabul #14: TCMB tatil kuru, onaylı belgede sabit kur ve kur farkı raporu (Adım 12-14)', { todo: 'Adım 12-14 exchange_rates + TCMB cron bekleniyor' });
+  it('Kabul #14: TCMB tatil kuru, onaylı belgede sabit kur ve kur farkı raporu (Adım 12B - AKTİF)', () => {
+    const rates: ExchangeRateRecord[] = [
+      {
+        currency: 'USD',
+        rate_date: '2026-12-25',
+        published_date: '2026-12-25', // Cuma
+        forex_buying: 35.20,
+        forex_selling: 35.30,
+        source: 'TCMB_AUTO',
+      },
+    ];
+    // Pazar günü (2026-12-27) istendiğinde Cuma kuruna düşer ve tatil etiketi taşır
+    const holidayRate = resolveExchangeRate(rates, 'USD', '2026-12-27', 'forex_buying');
+    assert.equal(holidayRate.rate, 35.20);
+    assert.equal(holidayRate.publishedDate, '2026-12-25');
+    assert.equal(holidayRate.isHolidayFallback, true);
+
+    // Onaylı belgede kur 35.20 sabit kalır; güncel kur 36.00 olunca kur farkı ayrı raporlanır
+    const diff = calculateFxDifference('USD', 10000, holidayRate.rate, 36.00);
+    assert.equal(diff.lockedTryAmount, 352000);
+    assert.equal(diff.currentTryAmount, 360000);
+    assert.equal(diff.fxDifferenceTry, 8000);
+  });
 });
