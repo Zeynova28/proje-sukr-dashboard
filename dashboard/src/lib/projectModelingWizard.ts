@@ -4,6 +4,8 @@
 // yalnızca iskelet kopyalama (metraj/hakediş geçmişi ASLA taşınmaz).
 // ============================================================================
 
+import { getVisibleNavTreeForRole, type NavGroupId } from './navTreeV2';
+
 export type DefaultUnitSystem = 'm²' | 'm³' | 'mtül' | 'adet';
 
 export type ProjectTypeOption =
@@ -240,4 +242,368 @@ export function buildSkeletonPreview(blocks: ProjectWizardBlockSpec[]): Array<{
     }
     return { blockName: b.name, floors };
   });
+}
+
+// ============================================================================
+// V1 3 ADIMLI PROJE AÇILIŞI (/api/v1/projects), TOPLU CSV YAPIŞTIRMA,
+// PASİFLEŞTİRME, BAĞLAM SENKRONİZASYONU VE AUDIT_LOGS ŞABLONU
+// ============================================================================
+
+export const PROJECT_CONTEXT_CHANGED_EVENT = 'raumops:project-context-changed';
+export const ACTIVE_PROJECT_STORAGE_KEY = 'raumops_active_project_id';
+
+export type ProjectPeriodType = 'MONTHLY' | 'BIWEEKLY';
+export type ProjectLifecycleStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export type HierarchyUnitType = 'APARTMENT' | 'COMMERCIAL' | 'COMMON' | 'AREA';
+
+export interface HierarchyUnitSpec {
+  unit_code: string;
+  unit_type: HierarchyUnitType;
+  name: string;
+}
+
+export interface HierarchyFloorSpec {
+  floor_code: string;
+  name: string;
+  sort_order: number;
+  units: HierarchyUnitSpec[];
+}
+
+export interface HierarchyBlockSpec {
+  block_code: string;
+  name: string;
+  sort_order: number;
+  floors: HierarchyFloorSpec[];
+}
+
+export interface ProjectV1ImportStep {
+  mode: 'NONE' | 'BOQ_IMPORT' | 'OPENING_IMPORT';
+  contract_no?: string;
+  opening_cumulative_amount?: number;
+  opening_advance_balance?: number;
+  opening_retention_balance?: number;
+}
+
+export interface ProjectV1OnboardingInput {
+  project_code: string;
+  name: string;
+  location_text?: string;
+  period_type: ProjectPeriodType;
+  default_sla_hours: number;
+  status: 'DRAFT' | 'ACTIVE';
+  blocks: HierarchyBlockSpec[];
+  bulk_csv?: string;
+  import_step?: ProjectV1ImportStep;
+}
+
+export interface ProjectV1ValidationResult {
+  ok: boolean;
+  stepErrors: {
+    step1: Record<string, string>;
+    step2: Record<string, string>;
+    step3: Record<string, string>;
+  };
+  normalizedBlocks: HierarchyBlockSpec[];
+  summary: {
+    total_blocks: number;
+    total_floors: number;
+    total_units: number;
+  };
+}
+
+const ALLOWED_UNIT_TYPES = new Set<string>(['APARTMENT', 'COMMERCIAL', 'COMMON', 'AREA']);
+
+export function parseBulkHierarchyCsv(rawText: string): {
+  blocks: HierarchyBlockSpec[];
+  errors: string[];
+} {
+  const errors: string[] = [];
+  const blockMap = new Map<string, HierarchyBlockSpec>();
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const line = lines[idx];
+    const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const cols = line.split(delim).map((c) => c.trim());
+
+    // Başlık satırını atla
+    if (idx === 0 && cols[0].toLowerCase().includes('block')) continue;
+
+    if (cols.length < 7) {
+      errors.push(`Satır ${idx + 1}: En az 7 sütun gerekli (block_code, block_name, floor_code, floor_name, unit_code, unit_type, unit_name).`);
+      continue;
+    }
+
+    const [rawBlockCode, blockName, rawFloorCode, floorName, rawUnitCode, rawUnitType, unitName] = cols;
+    const blockCode = rawBlockCode.toUpperCase();
+    const floorCode = rawFloorCode.toUpperCase();
+    const unitCode = rawUnitCode.toUpperCase();
+    const unitType = (rawUnitType || 'AREA').toUpperCase();
+
+    if (!blockCode || !floorCode || !unitCode) {
+      errors.push(`Satır ${idx + 1}: Blok, kat ve mahal kodları zorunludur.`);
+      continue;
+    }
+
+    if (!ALLOWED_UNIT_TYPES.has(unitType)) {
+      errors.push(`Satır ${idx + 1}: Geçersiz mahal türü "${unitType}" (APARTMENT|COMMERCIAL|COMMON|AREA).`);
+      continue;
+    }
+
+    let blk = blockMap.get(blockCode);
+    if (!blk) {
+      blk = {
+        block_code: blockCode,
+        name: blockName || blockCode,
+        sort_order: blockMap.size + 1,
+        floors: [],
+      };
+      blockMap.set(blockCode, blk);
+    }
+
+    let flr = blk.floors.find((f) => f.floor_code === floorCode);
+    if (!flr) {
+      flr = {
+        floor_code: floorCode,
+        name: floorName || floorCode,
+        sort_order: blk.floors.length,
+        units: [],
+      };
+      blk.floors.push(flr);
+    }
+
+    if (flr.units.some((u) => u.unit_code === unitCode)) {
+      errors.push(`Satır ${idx + 1}: Mükerrer mahal kodu "${blockCode}/${floorCode}/${unitCode}".`);
+      continue;
+    }
+
+    flr.units.push({
+      unit_code: unitCode,
+      unit_type: unitType as HierarchyUnitType,
+      name: unitName || unitCode,
+    });
+  }
+
+  return { blocks: Array.from(blockMap.values()), errors };
+}
+
+export function validateProjectV1Onboarding(
+  input: ProjectV1OnboardingInput,
+  existingCodes: Set<string> = new Set()
+): ProjectV1ValidationResult {
+  const step1: Record<string, string> = {};
+  const step2: Record<string, string> = {};
+  const step3: Record<string, string> = {};
+
+  const code = (input.project_code || '').trim().toUpperCase();
+  if (!PROJECT_CODE_RE.test(code)) {
+    step1.project_code = 'Proje kodu 3-15 karakter, büyük harf/rakam/tire olmalıdır (örn: PRJ-01).';
+  } else if (existingCodes.has(code)) {
+    step1.project_code = `"${code}" proje kodu zaten kayıtlı; benzersiz olmalıdır.`;
+  }
+
+  const name = (input.name || '').trim();
+  if (name.length < 3 || name.length > 160) {
+    step1.name = 'Proje adı 3 ile 160 karakter arasında olmalıdır.';
+  }
+
+  if (input.period_type !== 'MONTHLY' && input.period_type !== 'BIWEEKLY') {
+    step1.period_type = 'Dönem tipi MONTHLY veya BIWEEKLY olmalıdır.';
+  }
+
+  if (!Number.isFinite(input.default_sla_hours) || input.default_sla_hours <= 0) {
+    step1.default_sla_hours = 'Varsayılan SLA süresi 0’dan büyük pozitif saat olmalıdır.';
+  }
+
+  let normalizedBlocks: HierarchyBlockSpec[] = Array.isArray(input.blocks) ? input.blocks : [];
+  if (input.bulk_csv && input.bulk_csv.trim().length > 0) {
+    const csvRes = parseBulkHierarchyCsv(input.bulk_csv);
+    if (csvRes.errors.length > 0) {
+      step2.bulk_csv = csvRes.errors.join(' ');
+    }
+    normalizedBlocks = csvRes.blocks;
+  }
+
+  let totalFloors = 0;
+  let totalUnits = 0;
+  if (normalizedBlocks.length === 0) {
+    step2.blocks = 'En az 1 blok ve kat kırılımı tanımlanmalıdır.';
+  } else {
+    const seenBlockCodes = new Set<string>();
+    for (const blk of normalizedBlocks) {
+      const bc = (blk.block_code || '').trim().toUpperCase();
+      if (!bc || seenBlockCodes.has(bc)) {
+        step2.blocks = `Geçersiz veya mükerrer blok kodu: "${bc}".`;
+        break;
+      }
+      seenBlockCodes.add(bc);
+      const seenFloorCodes = new Set<string>();
+      for (const flr of blk.floors ?? []) {
+        const fc = (flr.floor_code || '').trim().toUpperCase();
+        if (!fc || seenFloorCodes.has(fc)) {
+          step2.floors = `Blok "${bc}" içinde geçersiz veya mükerrer kat kodu: "${fc}".`;
+          break;
+        }
+        seenFloorCodes.add(fc);
+        totalFloors += 1;
+        const seenUnitCodes = new Set<string>();
+        for (const u of flr.units ?? []) {
+          const uc = (u.unit_code || '').trim().toUpperCase();
+          if (!uc || seenUnitCodes.has(uc)) {
+            step2.units = `Kat "${bc}/${fc}" içinde geçersiz veya mükerrer mahal kodu: "${uc}".`;
+            break;
+          }
+          seenUnitCodes.add(uc);
+          totalUnits += 1;
+        }
+      }
+    }
+  }
+
+  // Adım 3 — Sözleşme/Keşif import veya Devir fişi negatif tutar kontrolü
+  if (input.import_step) {
+    const imp = input.import_step;
+    if (imp.opening_cumulative_amount !== undefined && imp.opening_cumulative_amount < 0) {
+      step3.opening_cumulative_amount = 'Açılış kümülatif tutarı negatif olamaz.';
+    }
+    if (imp.opening_advance_balance !== undefined && imp.opening_advance_balance < 0) {
+      step3.opening_advance_balance = 'Devir avans bakiyesi negatif olamaz.';
+    }
+    if (imp.opening_retention_balance !== undefined && imp.opening_retention_balance < 0) {
+      step3.opening_retention_balance = 'Devir teminat bakiyesi negatif olamaz.';
+    }
+  }
+
+  const ok =
+    Object.keys(step1).length === 0 &&
+    Object.keys(step2).length === 0 &&
+    Object.keys(step3).length === 0;
+
+  return {
+    ok,
+    stepErrors: { step1, step2, step3 },
+    normalizedBlocks,
+    summary: {
+      total_blocks: normalizedBlocks.length,
+      total_floors: totalFloors,
+      total_units: totalUnits,
+    },
+  };
+}
+
+export function softDeactivateHierarchyNode(params: {
+  nodeType: 'block' | 'floor' | 'unit';
+  nodeId: string;
+  lockedHakedisCount: number;
+  reason: string;
+}):
+  | { ok: true; nodeType: 'block' | 'floor' | 'unit'; preservedId: string; is_cancelled: true; reason: string }
+  | { ok: false; code: 'LOCKED_STRUCTURE_CANNOT_DEACTIVATE' | 'REASON_REQUIRED'; error: string } {
+  if (params.lockedHakedisCount > 0) {
+    return {
+      ok: false,
+      code: 'LOCKED_STRUCTURE_CANNOT_DEACTIVATE',
+      error: `Onaylı/kilitli hakedişe bağlı ${params.nodeType} (${params.nodeId}) silinemez veya pasifleştirilemez.`,
+    };
+  }
+  if (!params.reason || params.reason.trim().length < 3) {
+    return {
+      ok: false,
+      code: 'REASON_REQUIRED',
+      error: 'Pasifleştirme gerekçesi en az 3 karakter olmalıdır.',
+    };
+  }
+  return {
+    ok: true,
+    nodeType: params.nodeType,
+    preservedId: params.nodeId,
+    is_cancelled: true,
+    reason: params.reason.trim(),
+  };
+}
+
+export interface ProjectContextSyncPayload {
+  project_id: string;
+  project_code: string;
+  project_name: string;
+  period_no: number;
+  period_type: ProjectPeriodType;
+  default_sla_hours: number;
+  role: string;
+  visible_nav_group_ids: NavGroupId[];
+  entry_url: string;
+}
+
+export function buildProjectContextSyncPayload(params: {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  periodNo: number;
+  periodType: ProjectPeriodType;
+  defaultSlaHours: number;
+  role: string;
+}): ProjectContextSyncPayload {
+  const visibleGroups = getVisibleNavTreeForRole(params.role);
+  return {
+    project_id: params.projectId,
+    project_code: params.projectCode,
+    project_name: params.projectName,
+    period_no: Math.max(1, params.periodNo),
+    period_type: params.periodType,
+    default_sla_hours: params.defaultSlaHours,
+    role: params.role,
+    visible_nav_group_ids: visibleGroups.map((g) => g.id),
+    entry_url: `/panel?project_id=${encodeURIComponent(params.projectId)}&period_no=${Math.max(1, params.periodNo)}`,
+  };
+}
+
+export function dispatchProjectContextSync(payload: ProjectContextSyncPayload): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(ACTIVE_PROJECT_STORAGE_KEY, payload.project_id);
+  window.dispatchEvent(new CustomEvent(PROJECT_CONTEXT_CHANGED_EVENT, { detail: payload }));
+}
+
+export interface ProjectAuditRecordTemplate {
+  company_id: string;
+  project_id: string;
+  actor_id: string;
+  entity_type: 'projects';
+  entity_id: string;
+  action: 'CREATE_PROJECT' | 'REVISION_PROJECT' | 'DEACTIVATE_HIERARCHY';
+  outcome: 'allowed';
+  before_data: Record<string, unknown> | null;
+  after_data: Record<string, unknown>;
+  changed_fields: string[] | null;
+}
+
+export function buildProjectAuditRecord(params: {
+  action: 'CREATE_PROJECT' | 'REVISION_PROJECT' | 'DEACTIVATE_HIERARCHY';
+  companyId: string;
+  projectId: string;
+  actorId: string;
+  beforeData?: Record<string, unknown> | null;
+  afterData: Record<string, unknown>;
+}): ProjectAuditRecordTemplate {
+  let changedFields: string[] | null = null;
+  if (params.beforeData) {
+    const keys = new Set([...Object.keys(params.beforeData), ...Object.keys(params.afterData)]);
+    changedFields = Array.from(keys).filter(
+      (k) => JSON.stringify(params.beforeData?.[k]) !== JSON.stringify(params.afterData[k])
+    );
+  }
+  return {
+    company_id: params.companyId,
+    project_id: params.projectId,
+    actor_id: params.actorId,
+    entity_type: 'projects',
+    entity_id: params.projectId,
+    action: params.action,
+    outcome: 'allowed',
+    before_data: params.beforeData ?? null,
+    after_data: params.afterData,
+    changed_fields: changedFields,
+  };
 }

@@ -8,6 +8,10 @@ import { ProfileSettingsModal } from '@/components/auth/ProfileSettingsModal';
 import { AuditNotificationsDrawer } from '@/components/layout/RecordSecondaryTabsDrawer';
 import type { Profile, Project } from '@/lib/supabase';
 import {
+  PROJECT_CONTEXT_CHANGED_EVENT,
+  type ProjectContextSyncPayload,
+} from '@/lib/projectModelingWizard';
+import {
   ACTIVE_PERIOD_STORAGE_KEY,
   getNavRoleLabel,
   isNavTreeV2Enabled,
@@ -68,9 +72,23 @@ export function Header({
       const custom = e as CustomEvent<{ enabled: boolean }>;
       setNavV2(custom.detail?.enabled ?? isNavTreeV2Enabled());
     };
+    const onProjectContext = (e: Event) => {
+      const custom = e as CustomEvent<ProjectContextSyncPayload>;
+      if (custom.detail?.project_id) {
+        onSelectProject(custom.detail.project_id);
+      }
+      if (custom.detail?.period_no && custom.detail.period_no >= 1) {
+        setActivePeriodNo(custom.detail.period_no);
+        window.localStorage.setItem(ACTIVE_PERIOD_STORAGE_KEY, String(custom.detail.period_no));
+      }
+    };
     window.addEventListener(NAV_TREE_V2_CHANGED_EVENT, onFlag);
-    return () => window.removeEventListener(NAV_TREE_V2_CHANGED_EVENT, onFlag);
-  }, []);
+    window.addEventListener(PROJECT_CONTEXT_CHANGED_EVENT, onProjectContext);
+    return () => {
+      window.removeEventListener(NAV_TREE_V2_CHANGED_EVENT, onFlag);
+      window.removeEventListener(PROJECT_CONTEXT_CHANGED_EVENT, onProjectContext);
+    };
+  }, [onSelectProject]);
 
   const handlePeriodChange = (nextPeriod: number) => {
     setActivePeriodNo(nextPeriod);
